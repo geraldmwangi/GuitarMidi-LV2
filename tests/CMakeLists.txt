@@ -5,6 +5,10 @@ include_directories(${PROJECT_SOURCE_DIR}/ext/zita-resampler-1.11.2/source)
 add_executable(test_ringbuffer test_ringbuffer.cpp)
 add_test(NAME ringbuffer COMMAND test_ringbuffer)
 
+# The onset/offset level conversion is header-only and needs no TensorFlow.
+add_executable(test_level test_level.cpp)
+add_test(NAME level COMMAND test_level)
+
 # The frame-assembly test needs no TensorFlow: compile the DSP sources directly.
 add_executable(test_filterbank_frame
     test_filterbank_frame.cpp
