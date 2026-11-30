@@ -1,7 +1,7 @@
 GuitarMidi Neural-Network Non-Commercial License
 (with Musician Exception)
 
-Version 2.1 – 2026-11-26
+Version 2.2 – 2026-11-30
 Copyright (c) Gerald Mwangi / Lodi Audio
 
 ---
@@ -57,12 +57,13 @@ This grant is without prejudice to any statutory rights of the author of the Mod
 
 5. Musician Exception
 
-Notwithstanding anything to the contrary in this License, an individual natural person who is a Musician may use the Licensed Materials in the creation, performance, recording, and distribution of their own musical works, including works that are monetized or otherwise commercially exploited, provided that:
+Notwithstanding anything to the contrary in this License, an individual natural person who is a Musician may use the Licensed Materials in the creation, performance, recording, and distribution of musical works, including original works, cover versions, and arrangements of third-party musical works, and including works that are monetized or otherwise commercially exploited, provided that:
 
 (a) the Musician does not redistribute, sublicense, or make available the Licensed Materials or any modified version of them to any third party, except as part of a musical work that does not expose the Licensed Materials in a separate, reusable form;
 (b) the Musician does not use the Licensed Materials to create a competing product, service, or plugin;
-(c) this exception does not apply to corporations, companies, or other legal entities, even if owned or controlled by a Musician; and
-(d) this exception does not grant any rights to the datasets, recordings, or other third-party materials used to train the Licensed Materials.
+(c) this exception does not apply to corporations, companies, or other legal entities, even if owned or controlled by a Musician;
+(d) this exception does not grant any rights to the datasets, recordings, or other third-party materials used to train the Licensed Materials; and
+(e) this exception does not grant any rights to the underlying musical compositions or sound recordings embodied in any cover version or arrangement; the Musician is solely responsible for obtaining any necessary licenses, permissions, or clearances.
 
 ---
 
