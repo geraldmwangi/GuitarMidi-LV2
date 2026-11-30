@@ -17,8 +17,10 @@
  * Boston, MA  02110-1301  USA
  */
 #include <midioutput.hpp>
+#include <guitarmidi/logging.hpp>
 using namespace GuitarMidi;
-MidiOutputLV2::MidiOutputLV2(LV2_URID_Map *map)
+MidiOutputLV2::MidiOutputLV2(LV2_URID_Map *map, const Logger *logger)
+    : m_logger(logger != nullptr ? *logger : Logger())
 {
     if(map)
     {
@@ -38,17 +40,31 @@ bool MidiOutputLV2::forge_midimessage(const uint8_t *const buffer,
 
     if (0 == lv2_atom_forge_frame_time(&m_forge, frames))
     {
-        printf("0 == lv2_atom_forge_frame_time\n");
+        // I/O on the audio path is not real-time safe; the logger is
+        // rate-limited by only reporting the first failure of a sequence.
+        if (!m_reportedForgeFailure)
+        {
+            m_logger.error("lv2_atom_forge_frame_time failed (MIDI output buffer full?)\n");
+            m_reportedForgeFailure = true;
+        }
         return false;
     }
     if (0 == lv2_atom_forge_raw(&m_forge, &midiatom, sizeof(LV2_Atom)))
     {
-        printf("0==lv2_atom_forge_raw(&m_forge, &midiatom, sizeof(LV2_Atom)\n");
+        if (!m_reportedForgeFailure)
+        {
+            m_logger.error("lv2_atom_forge_raw failed (MIDI output buffer full?)\n");
+            m_reportedForgeFailure = true;
+        }
         return false;
     }
     if (0 == lv2_atom_forge_raw(&m_forge, buffer, size * sizeof(uint8_t)))
     {
-        printf("0 == lv2_atom_forge_raw(&m_forge, buffer, size*sizeof(uint8_t))\n");
+        if (!m_reportedForgeFailure)
+        {
+            m_logger.error("lv2_atom_forge_raw failed (MIDI output buffer full?)\n");
+            m_reportedForgeFailure = true;
+        }
         return false;
     }
     lv2_atom_forge_pad(&m_forge, size * sizeof(uint8_t) + sizeof(LV2_Atom));
@@ -73,19 +89,20 @@ void MidiOutputLV2::setMidiOutput(LV2_Atom_Sequence *output)
 
 void MidiOutputLV2::initializeSequence()
 {
-    if (m_midioutput)
+    if (m_midioutput && !m_sequenceOpen)
     {
         const uint32_t out_capacity = m_midioutput->atom.size;
         lv2_atom_forge_set_buffer(&m_forge, (uint8_t *)m_midioutput, out_capacity);
         lv2_atom_forge_sequence_head(&m_forge, &m_frame, 0);
-      
+        m_sequenceOpen = true;
     }
 }
 void MidiOutputLV2::finalizeSequence()
 {
-    if (m_midioutput)
+    if (m_midioutput && m_sequenceOpen)
     {
         lv2_atom_forge_pop(&m_forge, &m_frame);
+        m_sequenceOpen = false;
     }
 }
 void MidiOutputLV2::sendMidiMessage(uint8_t midinote[3], int64_t frames)
@@ -95,6 +112,12 @@ void MidiOutputLV2::sendMidiMessage(uint8_t midinote[3], int64_t frames)
     for (int i = 0; i < 1 && !messagesent; i++)
         messagesent = forge_midimessage(midinote, 3, frames);
     if (!messagesent)
-        printf("Failed to send midinote (%d,%d,%d)\n", midinote[0], midinote[1], midinote[2]);
-    
+    {
+        if (!m_reportedForgeFailure)
+        {
+            m_logger.error("Failed to send midinote (%d,%d,%d); MIDI events will be missing until the buffer grows\n",
+                           midinote[0], midinote[1], midinote[2]);
+            m_reportedForgeFailure = true;
+        }
+    }
 }

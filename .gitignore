@@ -8,6 +8,7 @@
 Makefile~
 build
 **/build
+build-*
 bin
 *.npy
 python/neuralnetmodelling/checkpoints/**

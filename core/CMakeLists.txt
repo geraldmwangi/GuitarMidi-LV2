@@ -6,8 +6,9 @@ project("GuitarMidi-Core")
 
 option(WITH_TRACING_INFO "Build with tracing logs" OFF)
 option(WITH_AUDIO_OUTPUT "Build with audio output support" OFF)
-set(RING_BUFFER_SIZE "8" CACHE STRING "Number of frames to store in the ring buffer") 
-set(NUM_INFERENCE_THREADS "4" CACHE STRING "Number of threads to use for inference")
+set(RING_BUFFER_SIZE "2" CACHE STRING
+  "Input-queue slack: analysis frames the worker may fall behind before a hop's frame is refused")
+set(NUM_INFERENCE_THREADS "0" CACHE STRING "Number of threads to use for inference (0 = automatic: cores - 1, capped at 4)")
 
 message("Ring buffer size: ${RING_BUFFER_SIZE}")
 message("Number of inference threads: ${NUM_INFERENCE_THREADS}")
@@ -83,7 +84,7 @@ add_subdirectory(
 
 
 
-set(SRC    src/fretboard.cpp src/fretboardrepresentation.cpp src/guitarnote.cpp src/logging.cpp src/filterbank.cpp src/guitarstring.cpp src/noteinferencer.cpp src/modelinferencer.cpp)
+set(SRC    src/fretboard.cpp src/fretboardrepresentation.cpp src/guitarnote.cpp src/filterbank.cpp src/guitarstring.cpp src/noteinferencer.cpp src/modelinferencer.cpp)
 
 add_library(guitarmidi_core STATIC ${SRC} ${ZITA_SRCS})
 set_target_properties(guitarmidi_core PROPERTIES POSITION_INDEPENDENT_CODE TRUE)

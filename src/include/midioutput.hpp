@@ -45,6 +45,18 @@ namespace GuitarMidi {
         LV2_Atom_Forge_Frame m_frame;
         LV2_URID m_midiEvent;
         LV2_Atom_Sequence *m_midioutput;
+        /* Whether initializeSequence() pushed a frame that finalizeSequence()
+         * has not popped yet. The forge stack must stay balanced: run() closes
+         * its own sequence in postprocess(), so the extra finalizeSequence()
+         * from NoteInferencer::finalize() (LV2 deactivate) must not pop an
+         * empty stack. */
+        bool m_sequenceOpen = false;
+        /* Latch so a full MIDI buffer logs once per instance instead of once
+         * per refused event (printf on the audio path is not real-time safe,
+         * and a full buffer refuses everything). */
+        bool m_reportedForgeFailure = false;
+        /* The instance's log sink (see logging.hpp); must outlive this object. */
+        const Logger m_logger;
       
 
         bool forge_midimessage(
@@ -52,7 +64,7 @@ namespace GuitarMidi {
             uint32_t size, int64_t frames);
 
     public:
-        MidiOutputLV2(LV2_URID_Map *map);
+        MidiOutputLV2(LV2_URID_Map *map, const Logger *logger = nullptr);
         void setMidiOutput(LV2_Atom_Sequence *output);
         virtual void initializeSequence();
         virtual void finalizeSequence();

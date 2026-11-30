@@ -13,6 +13,7 @@
 @prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
 @prefix midi:  <http://lv2plug.in/ns/ext/midi#> .
 @prefix ui:    <http://lv2plug.in/ns/extensions/ui#> .
+@prefix pp:    <http://lv2plug.in/ns/ext/port-props#> .
 
 # X11 UI for the plugin
 <http://github.com/geraldmwangi/GuitarMidi-LV2#ui>
@@ -31,7 +32,9 @@
 	lv2:project <http://lv2plug.in/ns/lv2> ;
 	doap:name "Guitar Midi";
 	doap:license <https://spdx.org/licenses/GPL-3.0-or-later.html> ;
-    lv2:optionalFeature lv2:hardRTCapable ;
+    # Not claimed: run() allocates at instantiate only but the worker
+    # hand-off, the 148 KiB frame copies and the bounded back-pressure waits
+    # in free-wheel mode are not hard-real-time-safe operations.
     lv2:requiredFeature urid:map ;
 	ui:ui <http://github.com/geraldmwangi/GuitarMidi-LV2#ui> ;
 	lv2:port [
@@ -158,6 +161,33 @@
         lv2:index 14 ;
         lv2:symbol "debugdata" ;
         lv2:name "Note Debug Data"
+	], [
+		# Diagnostic output: the pipeline's scheduling bound in frames
+		# (analysis window plus the result hand-off), scaled to the host
+		# sample rate. Deliberately NOT designated lv2:latency: the
+		# end-to-end detection delay also includes the detector's
+		# pitch- and threshold-dependent decision time, which no static
+		# bound describes, so this figure must not be used for delay
+		# compensation. See docs/inference-timing.md.
+		a lv2:OutputPort, lv2:ControlPort ;
+		lv2:index 15 ;
+		lv2:symbol "latency" ;
+		lv2:name "Hand-off Bound" ;
+		lv2:portProperty lv2:integer, pp:notOnGUI ;
+		lv2:minimum 0 ;
+		lv2:maximum 65535 ;
+	], [
+		# Set by hosts that render offline (export, freewheeling); see
+		# docs/inference-timing.md. Not a user control.
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 16 ;
+		lv2:symbol "lv2_freewheel" ;
+		lv2:name "Free-wheeling" ;
+		lv2:designation lv2:freeWheeling ;
+		lv2:portProperty lv2:toggled, lv2:connectionOptional, pp:notOnGUI ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
 	] .
 
 <http://github.com/geraldmwangi/GuitarMidi-LV2#ui>

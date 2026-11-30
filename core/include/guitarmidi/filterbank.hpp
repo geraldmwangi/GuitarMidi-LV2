@@ -42,17 +42,34 @@ namespace GuitarMidi{
            
             AudioBuffer2D m_filterbankbuffer; //number of filters x buffersize
             AudioBuffer2D m_filterwaveformbuffer;
+            // Contiguous copy of the rolling filter output, oldest sample first.
+            // The model must never be handed a wrapped buffer: for host block
+            // sizes that do not divide BUFFER_SIZE the raw buffer is rotated,
+            // which puts a discontinuity in the middle of the analysis window.
+            AudioBuffer2D m_framebuffer;
             //filter coefficients for the filters in the filter bank for direct form II implementation
-            // Per filter, per section: biquad coefficients (a0 normalized to 1)
-            float m_b0[NUM_FILTERS][NUM_SECTIONS];
-            float m_b1[NUM_FILTERS][NUM_SECTIONS];
-            float m_b2[NUM_FILTERS][NUM_SECTIONS];
-            float m_a1[NUM_FILTERS][NUM_SECTIONS];
-            float m_a2[NUM_FILTERS][NUM_SECTIONS];
+            // Section-major, filter-minor: one section's coefficients for four
+            // filters are contiguous, so the kernel reads them as one vector
+            // and keeps them in registers for a whole hop. A group of four
+            // filters is one note's harmonics (filter id = note *
+            // NUM_HARMONICS + harmonic), which is also what the audio-output
+            // selection needs.
+            alignas(16) float m_b0[NUM_SECTIONS][NUM_FILTERS];
+            alignas(16) float m_b1[NUM_SECTIONS][NUM_FILTERS];
+            alignas(16) float m_b2[NUM_SECTIONS][NUM_FILTERS];
+            alignas(16) float m_a1[NUM_SECTIONS][NUM_FILTERS];
+            alignas(16) float m_a2[NUM_SECTIONS][NUM_FILTERS];
 
-            // Direct Form II state: two input history, two output history per section
-            float m_s1[NUM_FILTERS][NUM_SECTIONS];
-            float m_s2[NUM_FILTERS][NUM_SECTIONS];
+            // Direct Form II state: two input history, two output history per
+            // section, same layout as the coefficients.
+            alignas(16) float m_s1[NUM_SECTIONS][NUM_FILTERS];
+            alignas(16) float m_s2[NUM_SECTIONS][NUM_FILTERS];
+            // Waveform-visualization capture column for every sample of the
+            // chunk being processed (-1 = no capture): the bookkeeping moved
+            // out of the per-filter loop, so it is computed once per chunk.
+            int16_t m_capture_column[BUFFER_SIZE];
+            // External target for a hop's output (see setOutputFrame()).
+            float *m_output_frame = nullptr;
             float *m_input;
             float *m_gain_db;
             int m_hostbuffer_size;
@@ -61,9 +78,12 @@ namespace GuitarMidi{
             uint32_t m_waveform_capture_column = 0;
             static constexpr uint32_t WAVEFORM_CAPTURE_INTERVAL = NATIVE_SAMPLERATE / 20;
             #ifdef WITH_AUDIO_OUTPUT
-            float *m_filter_output_buffer;  
-            float* m_note_select;
-            float* m_harmonic_select;
+            // Optional ports: a host (or a test) may leave them at NULL, and
+            // the write is clamped to the host block announced at setup so a
+            // misbehaving host cannot corrupt memory.
+            float *m_filter_output_buffer = nullptr;
+            float *m_note_select = nullptr;
+            float *m_harmonic_select = nullptr;
             #endif
             public:
             static constexpr uint32_t WAVEFORM_SAMPLES = 64;
@@ -77,6 +97,9 @@ namespace GuitarMidi{
                 m_filterwaveformbuffer.num_filters = NUM_FILTERS;
                 m_filterwaveformbuffer.window_size = WAVEFORM_SAMPLES;
                 m_filterwaveformbuffer.audio_buffer_2D = new float[NUM_FILTERS * m_filterwaveformbuffer.window_size];
+                m_framebuffer.num_filters = NUM_FILTERS;
+                m_framebuffer.window_size = BUFFER_SIZE;
+                m_framebuffer.audio_buffer_2D = new float[NUM_FILTERS * m_framebuffer.window_size]();
                 m_current_buffer_offset = 0;
             };
             /** Releases the filter-bank output buffer. */
@@ -84,6 +107,7 @@ namespace GuitarMidi{
                 // Free the 2D audio buffer
                 delete[] m_filterbankbuffer.audio_buffer_2D;
                 delete[] m_filterwaveformbuffer.audio_buffer_2D;
+                delete[] m_framebuffer.audio_buffer_2D;
             };
 
             /** Configures filter coefficients for the requested fretboard representation. */
@@ -102,12 +126,64 @@ namespace GuitarMidi{
                 
             }
 
-            /** Processes a block of audio through all filters. */
-            void process(int nsamples,int pos=0);
+            /**
+             * Processes a block of audio through all filters. `pos` is the
+             * offset of the chunk in the input buffer; `output_pos`
+             * (audio-output build only) is its offset in the host block,
+             * which differs from `pos` on the resampled path — -1 uses
+             * `pos`. The filter-output write is clamped to the host block
+             * size announced at setup.
+             */
+            void process(int nsamples,int pos=0,int output_pos=-1);
+
+            /**
+             * Where the samples of the next analysis hop are written:
+             * NUM_FILTERS rows of BUFFER_SIZE floats, oldest first. The filter
+             * bank writes its output there directly instead of into its own
+             * rolling buffer, which is how a hop reaches the inference queue
+             * without being copied; FretBoard sets this per hop from
+             * NoteInferencer::beginFrame(), and nullptr (the default, and the
+             * path captureFrame() reads) means the internal buffer.
+             */
+            void setOutputFrame(float *frame)
+            {
+                m_output_frame = frame;
+            }
 
             /** Returns the filter-bank output buffer. */
             AudioBuffer2D get_buffer() const{
                 return m_filterbankbuffer;
+            }
+
+            /**
+             * Copies the most recent BUFFER_SIZE output samples of every
+             * filter into a contiguous, oldest-first frame.
+             */
+            void captureFrame();
+
+            /**
+             * Returns the most recent BUFFER_SIZE output samples of every
+             * filter as a contiguous, oldest-first frame.
+             *
+             * With an external output frame (setOutputFrame(), the running
+             * plugin) that frame *is* the window and nothing is copied. With
+             * the internal rolling buffer, an aligned buffer (the caller feeds
+             * hop-aligned chunks, which FretBoard always does) is returned as
+             * is and anything else is linearised by captureFrame().
+             */
+            const float *analysisFrame()
+            {
+                if (m_output_frame != nullptr)
+                    return m_output_frame;
+                if (m_current_buffer_offset % BUFFER_SIZE == 0)
+                    return m_filterbankbuffer.audio_buffer_2D;
+                captureFrame();
+                return m_framebuffer.audio_buffer_2D;
+            }
+
+            /** Returns the contiguous frame filled by captureFrame(). */
+            AudioBuffer2D get_frame_buffer() const{
+                return m_framebuffer;
             }
 
             /** Returns the signed filter responses used for waveform visualization. */

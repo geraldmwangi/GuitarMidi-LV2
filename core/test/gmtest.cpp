@@ -10,12 +10,14 @@
 
 class ConsoleLog : public LoggingAPI {
 public:
-    void info(std::string m, va_list a) override { std::printf("[info] "); std::vprintf(m.c_str(), a); std::printf("\n"); }
-    void error(std::string m, va_list a) override { std::fprintf(stderr, "[error] "); std::vfprintf(stderr, m.c_str(), a); std::fprintf(stderr, "\n"); }
-    void warn(std::string m, va_list a) override { std::printf("[warn] "); std::vprintf(m.c_str(), a); std::printf("\n"); }
+    void info(const char *m, va_list a) override { std::printf("[info] "); std::vprintf(m, a); std::printf("\n"); }
+    void error(const char *m, va_list a) override { std::fprintf(stderr, "[error] "); std::vfprintf(stderr, m, a); std::fprintf(stderr, "\n"); }
+    void warn(const char *m, va_list a) override { std::printf("[warn] "); std::vprintf(m, a); std::printf("\n"); }
 };
 
-LoggerSingleton g_logger{new ConsoleLog};
+// The core has no process-wide logger: each board logs through the sink it is
+// created with, so the harness passes a console logger in.
+static ConsoleLog g_console_log;
 
 class Out : public GuitarMidiOutput {
 public:
@@ -28,7 +30,8 @@ public:
 
 static int run_once(int block, int rate, const char* bundle) {
     Out* out = new Out();
-    FretBoardAPI* fb = creatFretBoard(out);
+    Logger logger(&g_console_log);
+    FretBoardAPI* fb = creatFretBoard(out, &logger);
     if (!fb) { std::fprintf(stderr, "creatFretBoard failed\n"); delete out; return 2; }
 
     if (!fb->initialize(bundle, rate, block)) {
