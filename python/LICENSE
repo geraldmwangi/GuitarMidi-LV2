@@ -1,122 +1,116 @@
-GUITARMIDI NEURAL-NETWORK NON-COMMERCIAL LICENSE
-Version 1.0
-SPDX-License-Identifier: LicenseRef-GuitarMidi-NC-1.0
+GuitarMidi Neural-Network Non-Commercial License
+(with Musician Exception)
 
-Licensor: Gerald Mwangi, solely for material that he owns or is authorized
-to license.
+Version 2.1 – 2026-11-26
+Copyright (c) Gerald Mwangi / Lodi Audio
 
-This is a custom, restrictive license. It is not an open-source license and
-is not the GNU GPL or LGPL.
+---
 
 1. Definitions
 
-"Licensed Materials" means project-authored source code, scripts, notebooks,
-documentation, model architectures, trained model files, weights and converted
-models in this directory, but only to the extent that the Licensor owns or
-controls the relevant rights. Material identified below as Excluded Material
-is not Licensed Material.
+"Licensed Materials" means the neural-network models, weights, architectures, training scripts, converted model files, and any other materials provided under this License.
 
-"You" means an individual or legal entity exercising rights under this
-License.
+"Modifications" means any derivative works, adaptations, improvements, or changes made to the Licensed Materials.
 
-"Commercial Use" means any use by, for, or on behalf of a for-profit business
-or other for-profit organization, including internal research, evaluation,
-development or deployment, whether or not that use directly generates
-revenue. It also includes any use primarily intended to obtain commercial
-advantage or monetary compensation, including use in a paid product or
-service, consulting, advertising, resale, or a hosted service.
+"Commercial Use" means any use by, for, or on behalf of a for-profit organization, even if the use is unpaid, internal, educational, or for research purposes. It also includes any use intended to generate revenue, pecuniary gain, or other commercial advantage.
 
-"Non-commercial Use" means any use that is not Commercial Use and otherwise
-complies with this License.
+"Non-Commercial Use" means any use that is not Commercial Use.
 
-"Your Modifications" means original material that You create by modifying,
-adapting or incorporating Licensed Materials, to the extent that You own or
-control the rights in that original material.
+"Musician" means an individual natural person who creates, performs, records, or produces musical works, whether or not that activity generates income or is part of a professional practice.
 
-"Excluded Material" means third-party material, including datasets, audio,
-recordings, annotations, code, libraries and other material not owned or
-controlled by the Licensor, and any material accompanied by a separate
-license or notice.
+"Musician Exception" has the meaning given in Section 5.
 
-2. Non-commercial permission
+---
 
-Subject to this License, the Licensor grants You a worldwide, royalty-free,
-non-exclusive, non-transferable permission to use, reproduce, modify and
-redistribute the Licensed Materials and Your Modifications solely for
-Non-commercial Use. This permission does not allow Commercial Use. Any
-Commercial Use requires a separate written license from the Licensor.
+2. License Grant
 
-For clarity, any use by or for a for-profit business or organization is
-Commercial Use, even if it is unpaid, internal, educational or research use.
-Non-commercial redistribution may not be sold, bundled with a paid product or
-service, or made subject to a fee other than a reasonable charge for the
-physical act of transferring a copy.
+Subject to the terms of this License, the Licensor grants you a worldwide, royalty-free, non-exclusive, non-transferable license to use, reproduce, and modify the Licensed Materials solely for Non-Commercial Use, except as expressly permitted by the Musician Exception in Section 5.
 
-3. Conditions on redistribution
+All rights not expressly granted are reserved by the Licensor.
 
-When redistributing Licensed Materials or a modified version, You must:
+---
 
- a. include this License and retain all applicable copyright, attribution and
-    license notices;
- b. identify the material You changed and the date of the change, where
-    reasonably practicable; and
- c. make the Licensed Materials and Your Modifications available to
-    recipients under this same License, without adding restrictions that
-    remove or limit the permissions it grants.
+3. Redistribution
 
-Each recipient receives a direct permission from the Licensor under this
-License; You do not transfer or sublicense the Licensor's rights. You may not
-offer the Licensed Materials under different terms or imply that the Licensor
-endorses You or Your modifications.
+You may redistribute the Licensed Materials and your Modifications only for Non-Commercial Use, and only if you:
 
-4. Exclusive commercial license-back for modifications
+(a) include a copy of this License;
+(b) retain all copyright, patent, trademark, and attribution notices;
+(c) clearly indicate any changes you made;
+(d) license your Modifications under the same terms as this License.
 
-As a condition of exercising the permission to create or distribute Your
-Modifications, You grant the Licensor an exclusive, worldwide, perpetual,
-irrevocable, royalty-free, transferable and sublicensable license to use,
-reproduce, modify, create derivative works from, distribute, offer, sell,
-commercially exploit and otherwise monetize Your Modifications, including
-their combination with the Licensed Materials. This grant applies only to
-rights in Your Modifications that You own or control; it does not transfer
-ownership of Your copyright. You retain the permission to use and redistribute
-Your Modifications for Non-commercial Use under this License, but You may not
-commercially exploit them or authorize another party to do so.
+Redistribution for Commercial Use is strictly prohibited unless separately authorized in writing by the Licensor.
 
-You must ensure that each person contributing original material to Your
-Modifications grants the Licensor the same exclusive commercial license to
-that contribution before You distribute it. Do not contribute or distribute
-material for which You cannot make or obtain this grant.
+---
 
-The Licensor may commercially exploit the Licensed Materials and Your
-Modifications, and may authorize others to do so. No Commercial Use by You or
-any party other than the Licensor or its authorized licensees is permitted
-unless separately authorized in writing by the Licensor.
+4. Non-Exclusive License-Back of Modifications
 
-5. Excluded Material and other rights
+If you create Modifications, you automatically grant the Licensor a non-exclusive, worldwide, royalty-free, irrevocable, perpetual license to use, reproduce, modify, distribute, and sublicense those Modifications, in whole or in part, in any medium or format, for any purpose, including Commercial Use.
 
-This License does not apply to Excluded Material and grants no rights to it.
-Excluded Material remains subject to its own terms, which may prohibit
-redistribution or impose additional conditions. In particular, this License
-does not grant rights to any training datasets or source recordings, nor does
-it establish that model files or outputs derived from such material may be
-redistributed. You are responsible for obtaining any additional permissions
-needed for Excluded Material.
+To enable the Licensor to exercise the license granted under this Section 4, you must provide the Licensor with a complete, machine-readable copy of the Modifications in source code form, including any necessary build scripts, documentation, and training configurations, by sending them to the Licensor at [licensor contact email or repository URL] no later than thirty (30) days after you create the Modifications or upon the Licensor's written request, whichever occurs first.
 
-No patent, trademark, privacy, publicity or other rights are granted except
-for the limited copyright permissions stated above.
+The scope of this license-back shall be limited to those Modifications that are necessary for, or directly related to, the functioning, improvement, or maintenance of the Licensed Materials (for example, improvements to the neural-network architecture or training process). It does not extend to unrelated creative works, musical compositions, recordings, or performances produced using the Licensed Materials.
 
-6. Termination
+This grant is without prejudice to any statutory rights of the author of the Modifications under applicable law, including, where applicable, the right to equitable remuneration under Section 32 of the German Copyright Act (Urheberrechtsgesetz) or equivalent provisions in other jurisdictions.
 
-This License and the permissions it grants terminate automatically if You
-fail to comply with its terms. Your permissions are reinstated only if the
-Licensor expressly agrees in writing. Termination does not affect the
-Licensor's rights under the exclusive license-back granted in Section 4.
+---
 
-7. Disclaimer
+5. Musician Exception
 
-THE LICENSED MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. TO THE
-MAXIMUM EXTENT PERMITTED BY LAW, THE LICENSOR WILL NOT BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH
-THE LICENSED MATERIALS OR THIS LICENSE.
+Notwithstanding anything to the contrary in this License, an individual natural person who is a Musician may use the Licensed Materials in the creation, performance, recording, and distribution of their own musical works, including works that are monetized or otherwise commercially exploited, provided that:
+
+(a) the Musician does not redistribute, sublicense, or make available the Licensed Materials or any modified version of them to any third party, except as part of a musical work that does not expose the Licensed Materials in a separate, reusable form;
+(b) the Musician does not use the Licensed Materials to create a competing product, service, or plugin;
+(c) this exception does not apply to corporations, companies, or other legal entities, even if owned or controlled by a Musician; and
+(d) this exception does not grant any rights to the datasets, recordings, or other third-party materials used to train the Licensed Materials.
+
+---
+
+6. Third-Party Data and Output
+
+This License does not grant any rights to the datasets, recordings, or other materials used to train the Licensed Materials, and it does not establish that the Licensed Materials or any output derived from them may be redistributed without permission from the respective rights holders.
+
+You are solely responsible for ensuring that your use of the Licensed Materials and any output does not infringe the rights of any third party.
+
+---
+
+7. Termination
+
+This License and the rights granted hereunder terminate automatically if you fail to comply with its terms. Upon termination, you must cease all use and destroy all copies of the Licensed Materials and Modifications.
+
+Sections 4, 6, 8, 9, 10, and 11 survive termination.
+
+---
+
+8. Disclaimer of Warranty
+
+THE LICENSED MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+
+---
+
+9. Limitation of Liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, REVENUE, DATA, OR USE, ARISING OUT OF OR RELATED TO THIS LICENSE OR THE USE OF THE LICENSED MATERIALS.
+
+This limitation shall not apply to:
+
+(a) liability for intent (Vorsatz) or gross negligence (grobe Fahrlässigkeit);
+(b) liability for injury to life, body, or health;
+(c) liability under the German Product Liability Act (Produkthaftungsgesetz); or
+(d) any other liability that cannot be excluded or limited under mandatory applicable law.
+
+If any liability is not excluded under the above, it shall be limited to the amount of foreseeable damage typical for this type of contract.
+
+---
+
+10. Governing Law and Jurisdiction
+
+This License shall be governed by and construed in accordance with the laws of the Federal Republic of Germany, excluding its conflict-of-laws rules and the UN Convention on Contracts for the International Sale of Goods (CISG).
+
+Exclusive place of jurisdiction for all disputes arising out of or in connection with this License shall be, to the extent legally permissible, the courts of [insert city, e.g., Köln], Germany.
+
+---
+
+11. Severability
+
+Should any provision of this License be or become invalid, illegal, or unenforceable, in whole or in part, the validity of the remaining provisions shall not be affected. The invalid or unenforceable provision shall be deemed replaced by a valid and enforceable provision that comes as close as possible to the economic purpose of the invalid provision. The same applies to any gaps in this License.
