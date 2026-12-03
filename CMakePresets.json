@@ -36,6 +36,14 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "ubuntu-release-local",
+            "inherits": "ubuntu-release",
+            "displayName": "Ubuntu Release Local",
+            "cacheVariables": {
+                "CMAKE_INSTALL_PREFIX": "$env{HOME}/.lv2"
+            }
         }
     ],
     "buildPresets": [
@@ -47,6 +55,11 @@
         {
             "name": "ubuntu-release",
             "configurePreset": "ubuntu-release",
+            "jobs": 14
+        },
+        {
+            "name": "ubuntu-release-local",
+            "configurePreset": "ubuntu-release-local",
             "jobs": 14
         }
     ],
