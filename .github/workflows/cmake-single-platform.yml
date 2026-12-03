@@ -27,13 +27,52 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential pkg-config lv2-dev fakeroot dpkg-dev debhelper libx11-dev libcairo2-dev
+          sudo apt-get install -y cmake build-essential pkg-config lv2-dev fakeroot dpkg-dev debhelper libx11-dev libcairo2-dev clang
 
       - name: Configure CMake
-        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_DEB=ON
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_DEB=ON -DGUITARMIDI_BUILD_TEST_HARNESS=ON
 
       - name: Build
         run: cmake --build build -- -j$(nproc)
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      # The audio thread's own per-hop work, in the log of every build: this is
+      # the number that decides whether the plugin has headroom, and it is what
+      # a change to the filter bank must move (ctest also asserts the deadline,
+      # see filterbank_bench in tools/CMakeLists.txt).
+      - name: Audio-thread cost (filter bank)
+        run: ./build/tools/filterbank_bench --block 256 --hops 3000 --ftz
+
+      # The core processing matrix (gmtest): every samplerate/block-size
+      # combination through the full pipeline, without a plugin host. It is
+      # fast (about a second), so there is no reason to keep it a manual run.
+      - name: Core processing matrix
+        run: ./build/core/gmtest -m python/neuralnetmodelling
+
+      # The audio-output build has four ports and a filter-output write the
+      # default build never compiles; build it and run the same suite
+      # against it (the wrapper test parses the matching TTL).
+      - name: Configure audio-output build
+        run: cmake -B build-audio -S . -DCMAKE_BUILD_TYPE=Release -DWITH_AUDIO_OUTPUT=ON
+
+      - name: Build audio-output build
+        run: cmake --build build-audio -- -j$(nproc)
+
+      - name: Test audio-output build
+        run: ctest --test-dir build-audio --output-on-failure
+
+      # The MOD build runs the inference queues with RING_BUFFER_SIZE=1; make
+      # sure that configuration keeps passing the same suite.
+      - name: Configure MOD-style build
+        run: cmake -B build-mod -S . -DCMAKE_BUILD_TYPE=Release -DRING_BUFFER_SIZE=1
+
+      - name: Build MOD-style build
+        run: cmake --build build-mod -- -j$(nproc)
+
+      - name: Test MOD-style build
+        run: ctest --test-dir build-mod --output-on-failure
 
       - name: Build Debian package
         run: |
@@ -64,8 +103,79 @@ jobs:
           path: build/**/*.deb
           if-no-files-found: error
 
+  # The whole suite under AddressSanitizer. Clang is required: GCC's C
+  # frontend rejects XNNPack's generated kernels when built with
+  # -fsanitize=address (attribute placement), while clang compiles them.
+  sanitize:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          submodules: 'recursive'
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential pkg-config lv2-dev clang
+
+      - name: Configure AddressSanitizer build
+        run: >
+          cmake -B build-asan -S . -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
+          -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address"
+          -DBUILD_UI=OFF -DBUILD_DEB=OFF
+
+      - name: Build AddressSanitizer build
+        run: cmake --build build-asan -- -j$(nproc)
+
+      - name: Test AddressSanitizer build
+        run: ctest --test-dir build-asan --output-on-failure
+
+
+  # The filter bank is the only code whose cost is architecture-specific:
+  # NEON vs SSE2, FMA, issue width. Configuring the project does not build
+  # TensorFlow, and these targets do not link it, so the job is short and
+  # covers the kernel on aarch64 with its deadline assertion.
+  aarch64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          submodules: 'recursive'
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential pkg-config lv2-dev
+
+      - name: Configure
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_UI=OFF -DBUILD_DEB=OFF
+
+      - name: Build the DSP targets (no TensorFlow)
+        run: >
+          cmake --build build -- -j$(nproc)
+          tests/test_filterbank_frame
+          tests/test_ringbuffer
+          tests/test_onset
+          tests/test_inference_threads
+          tools/filterbank_bench
+
+      - name: Test
+        run: >
+          ctest --test-dir build --output-on-failure
+          -R "^(filterbank_frame|ringbuffer|onset|inference_threads|filterbank_bench)$"
+
+      - name: Audio-thread cost (filter bank)
+        run: ./build/tools/filterbank_bench --block 256 --hops 3000 --ftz
+
   release:
-    needs: build
+    needs: [build, sanitize]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
