@@ -155,7 +155,7 @@ namespace GuitarMidi
      * `exact_ms` is the group delay of the two sections this design actually
      * produces, summed at fc: a 4th-order Butterworth bandpass with an overall
      * Q splits its poles into two sections of higher individual Q, so it comes
-     * out about 1.4x the rule of thumb.
+     * out about 1.4x the rule of thumb. The overall delay for butterworth is computed as 2*Q/w_c 
      *
      * Neither is a delay a host can compensate, and neither is the detection
      * latency: a detector does not wait for the filter to settle, it reacts to
