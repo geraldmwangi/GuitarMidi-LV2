@@ -59,6 +59,7 @@ The plugin exposes several LV2 control ports to tune detection behavior. The val
 * **Offset Confidence Threshold** — [0.00, 0.99], default `0.30`. Controls how confident the detector must be before sending a note-off event. Increase to make notes release sooner.
 * **Onset Energy Threshold (dB)** — [-20.0, 3.0], default `-18.0`. Minimum volume required for an onset to be accepted. Increase to reduce spurious onsets of lower notes.
 * **Offset Energy Threshold (dB)** — [-20.0, 3.0], default `-18.0`. Minimum volume required to keep a note alive before releasing it.
+* **MPE Output** — off by default. When on, every sounding note is emitted on its own MPE member channel (2..16) and released on that same channel, so an MPE-capable instrument can apply per-note bend and aftertouch. Channel 1 stays the master channel; when all fifteen member channels are busy, the oldest voice is reused.
 
 These controls let you balance sensitivity and stability for your guitar signal and playing style.
 

@@ -22,6 +22,10 @@ add_test(NAME onset COMMAND test_onset)
 add_executable(test_inference_threads test_inference_threads.cpp)
 add_test(NAME inference_threads COMMAND test_inference_threads)
 
+# MPE member-channel allocation (header-only, no TensorFlow).
+add_executable(test_mpe test_mpe.cpp)
+add_test(NAME mpe COMMAND test_mpe)
+
 # The filter-bank bench's audio-thread deadline: p99 of the audio thread's own
 # per-hop work above half the block period is a regression. Registered here
 # because enable_testing() runs after tools/ is added.
