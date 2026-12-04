@@ -163,6 +163,12 @@ namespace GuitarMidi
         int m_pendingCount = 0;
 
         std::atomic<bool> m_note_on[NUM_NOTES];
+        /* The pitch and MIDI channel each tracked note was actually emitted
+         * on. A note-off repeats these instead of re-deriving them from the
+         * current settings, so a note always ends on the channel it started
+         * on. */
+        int m_emittedPitch[NUM_NOTES] = {};
+        int m_emittedChannel[NUM_NOTES] = {};
         /* Notes still sounding downstream when the plugin was deactivated.
          * deactivate() cannot write MIDI, so their note-offs go out at the
          * start of the next process() call. */
@@ -185,6 +191,11 @@ namespace GuitarMidi
                          int64_t onsetBase, bool late = false);
         /** Emits the results that are in hand and whose hop has completed. */
         void emitDueResults(int64_t pos);
+        /**
+         * Sends the note-off for a tracked note on the pitch and channel it
+         * was emitted on, and clears its note-on state.
+         */
+        void releaseNote(int index, int64_t pos);
         /** Releases every held note and clears the smoothing state. */
         void flushHeldNotes(int64_t pos);
         /** Clears the smoothing and note state without emitting MIDI. */

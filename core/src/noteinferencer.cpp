@@ -151,9 +151,7 @@ namespace GuitarMidi
         {
             if (m_releaseOnResume[i])
             {
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), 0x00};
-                if (m_midioutput)
-                    m_midioutput->sendMidiMessage(midinote, 0);
+                releaseNote(i, 0);
                 m_releaseOnResume[i] = false;
             }
         }
@@ -185,10 +183,7 @@ namespace GuitarMidi
         {
             if (m_note_on[i].load(std::memory_order_relaxed))
             {
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), 0x00};
-                if (m_midioutput)
-                    m_midioutput->sendMidiMessage(midinote, clampEmit(pos));
-                m_note_on[i].store(false, std::memory_order_relaxed);
+                releaseNote(i, clampEmit(pos));
             }
         }
         resetDetectionState();
@@ -371,17 +366,26 @@ namespace GuitarMidi
                     *m_onset_threshold, m_hopFrames, m_blockSize));
                 if (m_midioutput)
                     m_midioutput->sendMidiMessage(midinote, eventPos);
+                m_emittedPitch[i] = i + NOTE_OFFSET;
+                m_emittedChannel[i] = 1;
                 m_note_on[i].store(true, std::memory_order_relaxed);
                 ++m_noteOns;
             }
             if (triggeroff[i] && m_note_on[i])
             {
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), 0x00};
-                if (m_midioutput)
-                    m_midioutput->sendMidiMessage(midinote, clampEmit(pos));
-                m_note_on[i].store(false, std::memory_order_relaxed);
+                releaseNote(i, clampEmit(pos));
             }
         }
+    }
+
+    void NoteInferencer::releaseNote(int index, int64_t pos)
+    {
+        const int channel = m_emittedChannel[index] > 0 ? m_emittedChannel[index] : 1;
+        uint8_t midinote[3] = {static_cast<uint8_t>(0x90 | (channel - 1)),
+                               static_cast<uint8_t>(m_emittedPitch[index]), 0x00};
+        if (m_midioutput)
+            m_midioutput->sendMidiMessage(midinote, pos);
+        m_note_on[index].store(false, std::memory_order_relaxed);
     }
 
     int64_t NoteInferencer::clampEmit(int64_t position)
