@@ -160,11 +160,7 @@ jobs:
       - name: Build the DSP targets (no TensorFlow)
         run: >
           cmake --build build -- -j$(nproc)
-          tests/test_filterbank_frame
-          tests/test_ringbuffer
-          tests/test_onset
-          tests/test_inference_threads
-          tools/filterbank_bench
+
 
       - name: Test
         run: >
