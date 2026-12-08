@@ -60,10 +60,12 @@ typedef enum
 static constexpr uint32_t DEBUG_DATA_PORT = 14;
 static constexpr uint32_t LATENCY_PORT = 15;
 static constexpr uint32_t FREEWHEEL_PORT = 16;
+static constexpr uint32_t MPE_PORT = 17;
 #else
 static constexpr uint32_t DEBUG_DATA_PORT = 10;
 static constexpr uint32_t LATENCY_PORT = 11;
 static constexpr uint32_t FREEWHEEL_PORT = 12;
+static constexpr uint32_t MPE_PORT = 13;
 #endif
 static constexpr uint32_t FILTER_WAVEFORM_SAMPLES = 64;
 
@@ -228,6 +230,14 @@ connect_port(LV2_Handle instance,
 	{
 		// connectionOptional: the host may leave this at NULL.
 		plugin->freewheel_input = (float *)data;
+		return;
+	}
+	if (port == MPE_PORT)
+	{
+		// A host may leave an unconnected control port at NULL; MPE off is
+		// the default, so a missing port just keeps the old routing.
+		if (data != NULL)
+			fretboard->setMpe((int)*(float *)data);
 		return;
 	}
 

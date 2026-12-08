@@ -188,6 +188,19 @@
 		lv2:default 0.0 ;
 		lv2:minimum 0.0 ;
 		lv2:maximum 1.0 ;
+	], [
+		# Off by default, so routing to channel 1 is unchanged. On, every
+		# sounding note gets its own MPE member channel (2..16), which is
+		# released when the note ends; the oldest voice is stolen when all
+		# fifteen are busy.
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 17 ;
+		lv2:symbol "mpe" ;
+		lv2:name "MPE Output" ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+		lv2:default 0 ;
+		lv2:minimum 0 ;
+		lv2:maximum 1 ;
 	] .
 
 <http://github.com/geraldmwangi/GuitarMidi-LV2#ui>

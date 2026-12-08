@@ -153,6 +153,10 @@ public:
     virtual void setExpressivity(float* expressivity_db){
         m_noteinferencer.setExpressivity(expressivity_db);
     }
+    /** Sets MPE output (each sounding note on its own member channel). */
+    virtual void setMpe(int enabled){
+        m_noteinferencer.setMpe(enabled);
+    }
 #ifdef WITH_AUDIO_OUTPUT
     /** Sets the optional audio output buffer. */
     virtual void setAudioOutputBuffer(float *output)

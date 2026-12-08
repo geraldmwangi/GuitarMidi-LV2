@@ -151,9 +151,7 @@ namespace GuitarMidi
         {
             if (m_releaseOnResume[i])
             {
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), 0x00};
-                if (m_midioutput)
-                    m_midioutput->sendMidiMessage(midinote, 0);
+                releaseNote(i, 0);
                 m_releaseOnResume[i] = false;
             }
         }
@@ -172,6 +170,7 @@ namespace GuitarMidi
             m_momentary_confidences[i] = 0.0f;
             m_momentary_noteenergies[i] = 0.0f;
         }
+        m_mpe.reset();
     }
 
     void NoteInferencer::flushHeldNotes(int64_t pos)
@@ -185,10 +184,7 @@ namespace GuitarMidi
         {
             if (m_note_on[i].load(std::memory_order_relaxed))
             {
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), 0x00};
-                if (m_midioutput)
-                    m_midioutput->sendMidiMessage(midinote, clampEmit(pos));
-                m_note_on[i].store(false, std::memory_order_relaxed);
+                releaseNote(i, clampEmit(pos));
             }
         }
         resetDetectionState();
@@ -362,7 +358,12 @@ namespace GuitarMidi
                 int velocity = (int)(smoothed_noteenergies[i] / (gain * expressivity) * 127);
                 // A note-on with velocity 0 is a note-off: keep it audible.
                 velocity = std::clamp(velocity, 1, 127);
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), static_cast<uint8_t>(velocity)};
+                // MPE: allocate a member channel for this note and keep it
+                // until the note-off, so the release lands on the same
+                // channel even if the mode changes while the note is held.
+                const int channel = m_mpeEnabled ? m_mpe.allocate() : 1;
+                uint8_t midinote[3] = {static_cast<uint8_t>(0x90 | (channel - 1)),
+                                       static_cast<uint8_t>(i + NOTE_OFFSET), static_cast<uint8_t>(velocity)};
                 // Place the note where the smoothed confidence crossed the
                 // threshold, which is somewhere inside the hop this result
                 // describes, not at the current hop end.
@@ -371,17 +372,30 @@ namespace GuitarMidi
                     *m_onset_threshold, m_hopFrames, m_blockSize));
                 if (m_midioutput)
                     m_midioutput->sendMidiMessage(midinote, eventPos);
+                m_emittedPitch[i] = i + NOTE_OFFSET;
+                m_emittedChannel[i] = channel;
                 m_note_on[i].store(true, std::memory_order_relaxed);
                 ++m_noteOns;
             }
             if (triggeroff[i] && m_note_on[i])
             {
-                uint8_t midinote[3] = {0x90, static_cast<uint8_t>(i + NOTE_OFFSET), 0x00};
-                if (m_midioutput)
-                    m_midioutput->sendMidiMessage(midinote, clampEmit(pos));
-                m_note_on[i].store(false, std::memory_order_relaxed);
+                releaseNote(i, clampEmit(pos));
             }
         }
+    }
+
+    void NoteInferencer::releaseNote(int index, int64_t pos)
+    {
+        const int channel = m_emittedChannel[index] > 0 ? m_emittedChannel[index] : 1;
+        uint8_t midinote[3] = {static_cast<uint8_t>(0x90 | (channel - 1)),
+                               static_cast<uint8_t>(m_emittedPitch[index]), 0x00};
+        if (m_midioutput)
+            m_midioutput->sendMidiMessage(midinote, pos);
+        m_note_on[index].store(false, std::memory_order_relaxed);
+        // Free the MPE member channel this note held, if any. Done whatever
+        // the current mode is, so switching MPE off with notes held cannot
+        // leak allocations; the pool ignores the base channel.
+        m_mpe.release(channel);
     }
 
     int64_t NoteInferencer::clampEmit(int64_t position)

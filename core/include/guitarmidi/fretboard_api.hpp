@@ -98,6 +98,8 @@ public:
     virtual void setGain(float *gain_db) = 0;
     /** Sets the MIDI expressivity control. */
     virtual void setExpressivity(float *expressivity_db) = 0;
+    /** Sets MPE output (each sounding note on its own member channel). */
+    virtual void setMpe(int enabled) = 0;
 #ifdef WITH_AUDIO_OUTPUT
     /** Sets the optional audio output buffer. */
     virtual void setAudioOutputBuffer(float *output) = 0;

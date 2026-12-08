@@ -26,6 +26,7 @@
 #include <guitarmidi/common.hpp>
 #include <guitarmidi/config.hpp>
 #include <guitarmidi/modelinferencer.hpp>
+#include <guitarmidi/mpechannelpool.hpp>
 #include <guitarmidi/onset.hpp>
 
 namespace GuitarMidi
@@ -163,6 +164,16 @@ namespace GuitarMidi
         int m_pendingCount = 0;
 
         std::atomic<bool> m_note_on[NUM_NOTES];
+        /* The pitch and MIDI channel each tracked note was actually emitted
+         * on. A note-off repeats these instead of re-deriving them from the
+         * current settings, so a note always ends on the channel it started
+         * on. */
+        int m_emittedPitch[NUM_NOTES] = {};
+        int m_emittedChannel[NUM_NOTES] = {};
+        /* MPE output: when on, every sounding note is allocated its own member
+         * channel and the channel it started on is released on note-off. */
+        bool m_mpeEnabled = false;
+        MpeChannelPool m_mpe;
         /* Notes still sounding downstream when the plugin was deactivated.
          * deactivate() cannot write MIDI, so their note-offs go out at the
          * start of the next process() call. */
@@ -185,6 +196,11 @@ namespace GuitarMidi
                          int64_t onsetBase, bool late = false);
         /** Emits the results that are in hand and whose hop has completed. */
         void emitDueResults(int64_t pos);
+        /**
+         * Sends the note-off for a tracked note on the pitch and channel it
+         * was emitted on, and clears its note-on state.
+         */
+        void releaseNote(int index, int64_t pos);
         /** Releases every held note and clears the smoothing state. */
         void flushHeldNotes(int64_t pos);
         /** Clears the smoothing and note state without emitting MIDI. */
@@ -238,6 +254,12 @@ namespace GuitarMidi
         void setOnsetEnergyThreshold(float *threshold) { m_onset_energy_threshold = threshold; }
         /** Sets the note-off energy threshold control. */
         void setOffsetEnergyThreshold(float *threshold) { m_offset_energy_threshold = threshold; }
+        /**
+         * Sets MPE output: every sounding note gets its own member channel
+         * (2..16) and keeps it until its note-off, so an MPE instrument can
+         * apply per-note expression. Off, every note is emitted on channel 1.
+         */
+        void setMpe(int enabled) { m_mpeEnabled = enabled != 0; }
 
         /**
          * Tells the inferencer the host's block size, in samples. Results that
