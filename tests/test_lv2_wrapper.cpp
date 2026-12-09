@@ -196,8 +196,8 @@ struct Fixture
     float offsetSmoothing = 0.3f;
     float onsetThreshold = 0.80f;
     float offsetThreshold = 0.10f;
-    float onsetEnergy = -20.0f;
-    float offsetEnergy = -20.0f;
+    float onsetEnergy = -66.0f;
+    float offsetEnergy = -66.0f;
     float noteSelect = 0.0f;
     float harmonicSelect = 4.0f;
     float latency = -1.0f;
@@ -266,8 +266,8 @@ struct Fixture
         descriptor->connect_port(instance, port("offsetsmoothing"), &offsetSmoothing);
         descriptor->connect_port(instance, port("onsetconfthr"), &onsetThreshold);
         descriptor->connect_port(instance, port("offsetconfthr"), &offsetThreshold);
-        descriptor->connect_port(instance, port("onsetenthr"), &onsetEnergy);
-        descriptor->connect_port(instance, port("offsetenthr"), &offsetEnergy);
+        descriptor->connect_port(instance, port("onsetlevel"), &onsetEnergy);
+        descriptor->connect_port(instance, port("offsetlevel"), &offsetEnergy);
         descriptor->connect_port(instance, port("debugdata"), debug);
         descriptor->connect_port(instance, port("latency"), &latency);
         descriptor->connect_port(instance, port("lv2_freewheel"), &freewheel);
