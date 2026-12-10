@@ -17,3 +17,8 @@ python/neuralnetmodelling/*.tfrecord
 python/neuralnetmodelling/*.csv
 **.tfrecord*
 python/neuralnetmodelling/weight_plots/*
+
+# Performance harness output (tools/perf/run_ab.py)
+perf-results/
+__pycache__/
+*.pyc

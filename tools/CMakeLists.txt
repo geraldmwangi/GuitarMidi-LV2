@@ -14,3 +14,7 @@ add_executable(filterbank_bench
     ${PROJECT_SOURCE_DIR}/core/src/fretboardrepresentation.cpp
     ${PROJECT_SOURCE_DIR}/core/src/guitarnote.cpp
     ${PROJECT_SOURCE_DIR}/core/src/guitarstring.cpp)
+
+# Baseline-vs-pull-request performance harnesses (tools/perf/). dsp_bench is
+# TensorFlow-free; pipeline_bench drives the whole board.
+add_subdirectory(perf)

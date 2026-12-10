@@ -193,6 +193,26 @@ ctest --test-dir build --output-on-failure
 
 See [docs/inference-timing.md](docs/inference-timing.md) for what each test covers and the before/after numbers.
 
+### Performance regression checks
+
+`tools/perf/` measures the pipeline against another revision of the repository
+instead of a number recorded earlier:
+
+```bash
+# Audio thread only, no TensorFlow (fast; also runs on arm64/embedded boards):
+./build/tools/perf/dsp_bench --block 256 --hops 50000 --pin --json /tmp/dsp.json
+
+# The whole board with the shipped model:
+./build/tools/perf/pipeline_bench --model python/neuralnetmodelling \
+    --block 256 --seconds 5 --pin --busy-pace --json /tmp/pipeline.json
+```
+
+`tools/perf/run_ab.py` builds a baseline and a head revision, runs them
+round-robin and reports the median ratio with a confidence interval; the
+`Performance regression` workflow runs it on every pull request. See
+[docs/performance-regression.md](docs/performance-regression.md) for the
+method, the thresholds and the limitations.
+
 # Acknowledgments
 I'd like to thank the team at https://synthtab.dev/ for the great dataset they put out.
 Also I should mention Gemini and Claude for helping me learn tensorflow. The ideas of the model are mine truely, except where noted otherwise.
