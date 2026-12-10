@@ -248,14 +248,18 @@ jobs:
             const marker = '<!-- guitarmidi-perf -->';
             const parts = [];
             const root = 'perf-results';
-            const walk = (dir) => {
-              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-                const full = path.join(dir, entry.name);
-                if (entry.isDirectory()) walk(full);
-                else if (entry.name === 'summary.md') parts.push(fs.readFileSync(full, 'utf8'));
+            // download-artifact with merge-multiple:false puts each artifact
+            // in its own directory. run_ab.py writes summary.md at the output
+            // root (and a per-bench copy that is already concatenated into
+            // it), so read exactly one level below the root.
+            if (fs.existsSync(root)) {
+              for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+                const file = path.join(root, entry.name, 'summary.md');
+                if (entry.isDirectory() && fs.existsSync(file)) {
+                  parts.push(fs.readFileSync(file, 'utf8'));
+                }
               }
-            };
-            if (fs.existsSync(root)) walk(root);
+            }
             if (!parts.length) {
               core.info('No performance summary to comment.');
               return;
