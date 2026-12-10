@@ -72,6 +72,16 @@ bool close(float actual, float expected)
 {
     return std::fabs(actual - expected) < 1e-5f;
 }
+
+float hammingFadeIn(int sample)
+{
+    constexpr int fadeSamples = NATIVE_SAMPLERATE / 200;
+    if (sample >= fadeSamples)
+        return 1.0f;
+    const double phase = M_PI * sample / (fadeSamples - 1);
+    const double hamming = 0.54 - 0.46 * std::cos(phase);
+    return static_cast<float>((hamming - 0.08) / 0.92);
+}
 }
 
 int main()
@@ -153,8 +163,8 @@ int main()
     {
         CHECK(close(referenceAudio[0][i], note2Lower[i]));
         CHECK(close(referenceAudio[1][i], note5Lower[i]));
-        CHECK(close(outputs[0][i], note2Audio[i]));
-        CHECK(close(outputs[1][i], note5Audio[i]));
+        CHECK(close(outputs[0][i], note2Audio[i] * hammingFadeIn(i)));
+        CHECK(close(outputs[1][i], note5Audio[i] * hammingFadeIn(i)));
     }
 
     // Once a note ends, the now-free output slot can carry another note.
@@ -165,9 +175,13 @@ int main()
     reference[1].process(BUFFER_SIZE, BUFFER_SIZE);
     for (int i = BUFFER_SIZE; i < kBlockSize; ++i)
     {
+        const int fadeSample = i - BUFFER_SIZE;
+        const float fadeIn = hammingFadeIn(fadeSample);
+        const float fadeOut = 1.0f - fadeIn;
         CHECK(close(referenceAudio[1][i], note5Lower[i]));
-        CHECK(close(outputs[0][i], note5Audio[i]));
-        CHECK(outputs[1][i] == 0.0f);
+        CHECK(close(outputs[0][i],
+                    note5Audio[i] * fadeIn + note2Audio[i] * fadeOut));
+        CHECK(close(outputs[1][i], note5Audio[i] * fadeOut));
     }
 
     if (failures == 0)

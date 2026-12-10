@@ -113,8 +113,8 @@ In addition to the existing filter-selection outputs, this build exposes six
 per-note audio outputs. Active notes are ordered by ascending pitch; each output
 is produced by a separate Q=12 filterbank with filters for harmonics 1–8.
 Inference continues to use its original four-filter Q=6 bank. The audio outputs
-have no added smoothing or windowing. When a note ends, its output is available
-for another active note. The detection latency varies by pitch; see
+use a 5 ms Hamming fade at note-on and note-off. When a note ends, its output is
+available for another active note. The detection latency varies by pitch; see
 [docs/inference-timing.md](docs/inference-timing.md).
 
 The end-to-end delay from the audio to the emitted note also contains the

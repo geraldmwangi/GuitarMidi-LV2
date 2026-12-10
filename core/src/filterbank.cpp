@@ -121,6 +121,21 @@ void FilterBankT<HarmonicsPerNote, FilterQ, NoteAudioOutputs>::setup(
         }
     }
 
+#ifdef WITH_AUDIO_OUTPUT
+    if constexpr (NoteAudioOutputs)
+    {
+        // Normalize the rising half of a Hamming window so its endpoints are
+        // exactly zero and one for click-free note transitions.
+        for (int i = 0; i < NOTE_AUDIO_FADE_SAMPLES; ++i)
+        {
+            const double phase = M_PI * i / (NOTE_AUDIO_FADE_SAMPLES - 1);
+            const double hamming = 0.54 - 0.46 * std::cos(phase);
+            m_note_audio_hamming_ramp[i] =
+                static_cast<float>((hamming - 0.08) / 0.92);
+        }
+    }
+#endif
+
     reset();
 }
 
@@ -139,6 +154,19 @@ void FilterBankT<HarmonicsPerNote, FilterQ, NoteAudioOutputs>::reset()
     m_current_buffer_offset = 0;
     m_waveform_sample_phase = 0;
     m_waveform_capture_column = 0;
+#ifdef WITH_AUDIO_OUTPUT
+    if constexpr (NoteAudioOutputs)
+    {
+        for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
+        {
+            m_note_audio_notes[slot] = -1;
+            m_note_audio_current_notes[slot] = -1;
+            m_note_audio_retiring_notes[slot] = -1;
+            m_note_audio_fade_in_elapsed[slot] = NOTE_AUDIO_FADE_SAMPLES;
+            m_note_audio_fade_out_elapsed[slot] = NOTE_AUDIO_FADE_SAMPLES;
+        }
+    }
+#endif
     // The previous session's queue slot must not be written into again.
     m_output_frame = nullptr;
 }
@@ -282,16 +310,16 @@ void FilterBankT<HarmonicsPerNote, FilterQ, NoteAudioOutputs>::process(
 
 #ifdef WITH_AUDIO_OUTPUT
         int note_output_slot = -1;
+        int retiring_note_output_slot = -1;
         if constexpr (NoteAudioOutputs)
         {
             const int note = g / groups_per_note;
             for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
             {
-                if (m_note_audio_notes[slot] == note)
-                {
+                if (m_note_audio_current_notes[slot] == note)
                     note_output_slot = slot;
-                    break;
-                }
+                if (m_note_audio_retiring_notes[slot] == note)
+                    retiring_note_output_slot = slot;
             }
         }
         const bool group_selected = !NoteAudioOutputs &&
@@ -329,8 +357,27 @@ void FilterBankT<HarmonicsPerNote, FilterQ, NoteAudioOutputs>::process(
                     m_note_audio_outputs[note_output_slot] != nullptr &&
                     n < audio_frames)
                 {
+                    const int fade_index =
+                        m_note_audio_fade_in_elapsed[note_output_slot] + n;
+                    const float fade_gain =
+                        fade_index < NOTE_AUDIO_FADE_SAMPLES
+                            ? m_note_audio_hamming_ramp[fade_index]
+                            : 1.0f;
                     m_note_audio_outputs[note_output_slot][out_pos + n] +=
-                        simd4::ordered_sum(y1);
+                        fade_gain * simd4::ordered_sum(y1);
+                }
+                if (retiring_note_output_slot >= 0 &&
+                    m_note_audio_outputs[retiring_note_output_slot] != nullptr &&
+                    n < audio_frames)
+                {
+                    const int fade_index =
+                        m_note_audio_fade_out_elapsed[retiring_note_output_slot] + n;
+                    const float fade_gain =
+                        fade_index < NOTE_AUDIO_FADE_SAMPLES
+                            ? 1.0f - m_note_audio_hamming_ramp[fade_index]
+                            : 0.0f;
+                    m_note_audio_outputs[retiring_note_output_slot][out_pos + n] +=
+                        fade_gain * simd4::ordered_sum(y1);
                 }
             }
             else
@@ -360,6 +407,26 @@ void FilterBankT<HarmonicsPerNote, FilterQ, NoteAudioOutputs>::process(
     {
         m_current_buffer_offset = 0;
     }
+#ifdef WITH_AUDIO_OUTPUT
+    if constexpr (NoteAudioOutputs)
+    {
+        for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
+        {
+            m_note_audio_fade_in_elapsed[slot] =
+                std::min(NOTE_AUDIO_FADE_SAMPLES,
+                         m_note_audio_fade_in_elapsed[slot] + nsamples);
+            if (m_note_audio_retiring_notes[slot] >= 0)
+            {
+                m_note_audio_fade_out_elapsed[slot] += nsamples;
+                if (m_note_audio_fade_out_elapsed[slot] >= NOTE_AUDIO_FADE_SAMPLES)
+                {
+                    m_note_audio_retiring_notes[slot] = -1;
+                    m_note_audio_fade_out_elapsed[slot] = NOTE_AUDIO_FADE_SAMPLES;
+                }
+            }
+        }
+    }
+#endif
 }
 
 #ifdef WITH_AUDIO_OUTPUT
@@ -381,7 +448,18 @@ void FilterBankT<HarmonicsPerNote, FilterQ, NoteAudioOutputs>::
     if constexpr (NoteAudioOutputs)
     {
         for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
-            m_note_audio_notes[slot] = notes != nullptr ? notes[slot] : -1;
+        {
+            const int note = notes != nullptr ? notes[slot] : -1;
+            if (note == m_note_audio_notes[slot])
+                continue;
+
+            m_note_audio_notes[slot] = note;
+            m_note_audio_retiring_notes[slot] = m_note_audio_current_notes[slot];
+            m_note_audio_fade_out_elapsed[slot] = 0;
+            m_note_audio_current_notes[slot] = note;
+            m_note_audio_fade_in_elapsed[slot] =
+                note >= 0 ? 0 : NOTE_AUDIO_FADE_SAMPLES;
+        }
     }
 }
 #endif

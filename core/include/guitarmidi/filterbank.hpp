@@ -82,6 +82,22 @@ namespace GuitarMidi{
             float *m_note_audio_outputs[NUM_NOTE_AUDIO_OUTPUTS] = {};
             int m_note_audio_notes[NUM_NOTE_AUDIO_OUTPUTS] =
                 {-1, -1, -1, -1, -1, -1};
+            static constexpr int NOTE_AUDIO_FADE_MILLISECONDS = 5;
+            static constexpr int NOTE_AUDIO_FADE_SAMPLES =
+                NATIVE_SAMPLERATE * NOTE_AUDIO_FADE_MILLISECONDS / 1000;
+            float m_note_audio_hamming_ramp[NOTE_AUDIO_FADE_SAMPLES]{};
+            int m_note_audio_current_notes[NUM_NOTE_AUDIO_OUTPUTS] =
+                {-1, -1, -1, -1, -1, -1};
+            int m_note_audio_retiring_notes[NUM_NOTE_AUDIO_OUTPUTS] =
+                {-1, -1, -1, -1, -1, -1};
+            int m_note_audio_fade_in_elapsed[NUM_NOTE_AUDIO_OUTPUTS] =
+                {NOTE_AUDIO_FADE_SAMPLES, NOTE_AUDIO_FADE_SAMPLES,
+                 NOTE_AUDIO_FADE_SAMPLES, NOTE_AUDIO_FADE_SAMPLES,
+                 NOTE_AUDIO_FADE_SAMPLES, NOTE_AUDIO_FADE_SAMPLES};
+            int m_note_audio_fade_out_elapsed[NUM_NOTE_AUDIO_OUTPUTS] =
+                {NOTE_AUDIO_FADE_SAMPLES, NOTE_AUDIO_FADE_SAMPLES,
+                 NOTE_AUDIO_FADE_SAMPLES, NOTE_AUDIO_FADE_SAMPLES,
+                 NOTE_AUDIO_FADE_SAMPLES, NOTE_AUDIO_FADE_SAMPLES};
             #endif
             public:
             static constexpr uint32_t WAVEFORM_SAMPLES = 64;
