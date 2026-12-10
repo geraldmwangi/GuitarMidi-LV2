@@ -18,7 +18,7 @@
  */
 #pragma once
 #include <cstddef>
-
+#include <guitarmidi/config.hpp>
 
 #include <string>
 #include <cstdint>
@@ -101,6 +101,9 @@ public:
 #ifdef WITH_AUDIO_OUTPUT
     /** Sets the optional audio output buffer. */
     virtual void setAudioOutputBuffer(float *output) = 0;
+
+    /** Sets one of the optional per-note audio output buffers. */
+    virtual void setNoteAudioOutputBuffer(int slot, float *output) = 0;
 
     /** Sets the optional filter output buffer. */
     virtual void setFilterOutputBuffer(float *output) = 0;

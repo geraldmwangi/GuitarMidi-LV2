@@ -115,10 +115,18 @@ void FilterBank::process(int nsamples,int pos,int output_pos)
     const int selectedharmonic = m_harmonic_select ? static_cast<int>(*m_harmonic_select) : -1;
     // Frames of this chunk that land inside the host block (and through a
     // connected port). This used to be decided per filter and per sample.
+    bool note_audio_connected = false;
+    for (float *output : m_note_audio_outputs)
+        note_audio_connected = note_audio_connected || output != nullptr;
     const int audio_frames =
-        m_filter_output_buffer
+        (m_filter_output_buffer || note_audio_connected)
             ? std::clamp(m_hostbuffer_size - out_pos, 0, nsamples)
             : 0;
+    for (float *output : m_note_audio_outputs)
+    {
+        if (output != nullptr)
+            std::fill(output + out_pos, output + out_pos + audio_frames, 0.0f);
+    }
 #endif
 
     const float gain = powf(10.0f, *m_gain_db * 0.05f);
@@ -197,6 +205,15 @@ void FilterBank::process(int nsamples,int pos,int output_pos)
         // A group is one note (four harmonics), so the selection is decided
         // once per group instead of once per filter and sample.
         const bool group_selected = selectedharmonic >= 0 && g == selectednote;
+        int note_output_slot = -1;
+        for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
+        {
+            if (m_note_audio_notes[slot] == g)
+            {
+                note_output_slot = slot;
+                break;
+            }
+        }
 #endif
 
         for (int n = 0; n < nsamples; ++n)
@@ -220,9 +237,13 @@ void FilterBank::process(int nsamples,int pos,int output_pos)
             }
 
 #ifdef WITH_AUDIO_OUTPUT
+            if (note_output_slot >= 0 && n < audio_frames)
+                m_note_audio_outputs[note_output_slot][out_pos + n] =
+                    simd4::ordered_sum(y1);
+
             // The audio output for the selected filter, or the sum of the
             // selected note's harmonics (harmonic select 4).
-            if (group_selected && n < audio_frames)
+            if (m_filter_output_buffer && group_selected && n < audio_frames)
             {
                 float *const filter_out = m_filter_output_buffer + out_pos + n;
                 if (selectedharmonic < NUM_HARMONICS)

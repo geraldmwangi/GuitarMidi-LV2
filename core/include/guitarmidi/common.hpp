@@ -31,6 +31,7 @@
 
 #define NUM_STRINGS 6
 #define NUM_FRETS 12
+#define NUM_NOTE_AUDIO_OUTPUTS 6
 
 #define Q_FACTOR 6
 

@@ -18,6 +18,16 @@ add_executable(test_filterbank_frame
     ${PROJECT_SOURCE_DIR}/core/src/guitarstring.cpp)
 add_test(NAME filterbank_frame COMMAND test_filterbank_frame)
 
+if(WITH_AUDIO_OUTPUT)
+    add_executable(test_filterbank_audio
+        test_filterbank_audio.cpp
+        ${PROJECT_SOURCE_DIR}/core/src/filterbank.cpp
+        ${PROJECT_SOURCE_DIR}/core/src/fretboardrepresentation.cpp
+        ${PROJECT_SOURCE_DIR}/core/src/guitarnote.cpp
+        ${PROJECT_SOURCE_DIR}/core/src/guitarstring.cpp)
+    add_test(NAME filterbank_audio COMMAND test_filterbank_audio)
+endif()
+
 # Sub-hop onset placement (header-only, no TensorFlow).
 add_executable(test_onset test_onset.cpp)
 add_test(NAME onset COMMAND test_onset)

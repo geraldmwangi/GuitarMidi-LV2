@@ -27,6 +27,7 @@
 #include <lv2/buf-size/buf-size.h>
 #include <lv2/urid/urid.h>
 #include <lv2/log/logger.h>
+#include <guitarmidi/config.hpp>
 #include <guitarmidi/common.hpp>
 #include <guitarmidi/filterbank.hpp>
 #include <string>
@@ -53,7 +54,13 @@ typedef enum
 	FRETBOARD_AUDIO_OUTPUT = 10,
 	FRETBOARD_NOTE_SELECT = 11,
 	FRETBOARD_HARMONIC_SELECT = 12,
-	FRETBOARD_FILTER_OUTPUT = 13
+	FRETBOARD_FILTER_OUTPUT = 13,
+	FRETBOARD_NOTE_AUDIO_OUTPUT_1 = 17,
+	FRETBOARD_NOTE_AUDIO_OUTPUT_2 = 18,
+	FRETBOARD_NOTE_AUDIO_OUTPUT_3 = 19,
+	FRETBOARD_NOTE_AUDIO_OUTPUT_4 = 20,
+	FRETBOARD_NOTE_AUDIO_OUTPUT_5 = 21,
+	FRETBOARD_NOTE_AUDIO_OUTPUT_6 = 22
 } PortIndex;
 
 #ifdef WITH_AUDIO_OUTPUT
@@ -230,6 +237,16 @@ connect_port(LV2_Handle instance,
 		plugin->freewheel_input = (float *)data;
 		return;
 	}
+#ifdef WITH_AUDIO_OUTPUT
+	if (port >= FRETBOARD_NOTE_AUDIO_OUTPUT_1 &&
+		port <= FRETBOARD_NOTE_AUDIO_OUTPUT_6)
+	{
+		fretboard->setNoteAudioOutputBuffer(
+			static_cast<int>(port - FRETBOARD_NOTE_AUDIO_OUTPUT_1),
+			static_cast<float *>(data));
+		return;
+	}
+#endif
 
 	switch ((PortIndex)port)
 	{

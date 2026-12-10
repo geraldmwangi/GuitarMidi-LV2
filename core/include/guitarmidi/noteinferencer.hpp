@@ -333,6 +333,8 @@ namespace GuitarMidi
                           bool *note_on = nullptr,
                           float *smoothed_offset_confidences = nullptr,
                           float *smoothed_offset_energies = nullptr) const;
+        /** Copies active note indices in ascending pitch order. */
+        int getActiveNoteIndices(int *notes, int capacity) const;
 
         /** Pipeline counters and inference timings. */
         NoteInferenceStats getStats() const;

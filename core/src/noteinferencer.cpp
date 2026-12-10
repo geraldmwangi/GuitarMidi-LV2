@@ -483,6 +483,20 @@ namespace GuitarMidi
         }
     }
 
+    int NoteInferencer::getActiveNoteIndices(int *notes, int capacity) const
+    {
+        if (notes == nullptr || capacity <= 0)
+            return 0;
+
+        int count = 0;
+        for (int i = 0; i < NUM_NOTES && count < capacity; ++i)
+        {
+            if (m_note_on[i].load(std::memory_order_relaxed))
+                notes[count++] = i;
+        }
+        return count;
+    }
+
     NoteInferenceStats NoteInferencer::getStats() const
     {
         NoteInferenceStats stats;

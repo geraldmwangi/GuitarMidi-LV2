@@ -44,6 +44,14 @@
             "cacheVariables": {
                 "CMAKE_INSTALL_PREFIX": "$env{HOME}/.lv2"
             }
+        },
+        {
+            "name": "ubuntu-release-local-audio-output",
+            "inherits": "ubuntu-release-local",
+            "displayName": "Ubuntu Release Local with Audio Outputs",
+            "cacheVariables": {
+                "WITH_AUDIO_OUTPUT": "ON"
+            }
         }
     ],
     "buildPresets": [
@@ -60,6 +68,11 @@
         {
             "name": "ubuntu-release-local",
             "configurePreset": "ubuntu-release-local",
+            "jobs": 14
+        },
+        {
+            "name": "ubuntu-release-local-audio-output",
+            "configurePreset": "ubuntu-release-local-audio-output",
             "jobs": 14
         }
     ],

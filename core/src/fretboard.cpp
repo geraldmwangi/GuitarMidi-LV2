@@ -147,6 +147,9 @@ void FretBoard::process(int nsamples)
     // prepare the output stream
     m_noteinferencer.preprocess();
     m_blockSize = nsamples;
+#ifdef WITH_AUDIO_OUTPUT
+    m_filterbank.setHostBufferSize(nsamples);
+#endif
     // A block larger than every one seen before grows the scheduling bound
     // now (the queues follow at the next worker restart). The bound is
     // derived from what the host actually runs, never from an announced
@@ -237,11 +240,25 @@ void FretBoard::consumeResampled(const float* data,int count,int eventPos,int ho
 
 void FretBoard::beginFrame()
 {
+#ifdef WITH_AUDIO_OUTPUT
+    updateNoteAudioRouting();
+#endif
     // The filter bank writes the hop's output straight into the queue slot
     // the worker will read (nullptr: no room, the hop is dropped and the
     // output goes to the filter bank's internal buffer).
     m_filterbank.setOutputFrame(m_noteinferencer.beginFrame());
 }
+
+#ifdef WITH_AUDIO_OUTPUT
+void FretBoard::updateNoteAudioRouting()
+{
+    int notes[NUM_NOTE_AUDIO_OUTPUTS];
+    for (int &note : notes)
+        note = -1;
+    m_noteinferencer.getActiveNoteIndices(notes, NUM_NOTE_AUDIO_OUTPUTS);
+    m_filterbank.setNoteAudioNotes(notes);
+}
+#endif
 
 void FretBoard::process_direct(int nsamples,int pos)
 {

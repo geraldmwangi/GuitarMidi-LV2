@@ -107,13 +107,18 @@ The process is like breaking down the guitar sound into manageable pieces and th
 5. **Chord Reasoning**: A 2D convolutional layer looks across all strings simultaneously to understand chord patterns and how notes combine.
 
 6. **Output**: The model combines the per-string predictions into a final output of 37 possible notes (covering the guitar's range from low E to high E). It uses a special "sparse guitar output" layer that maps string/fret combinations to MIDI notes, ensuring only valid guitar notes are predicted. The output is probabilities (0-1) for each note, using multiple softmax activations for multi-label detection (multiple notes can be active at once).
-## Latency Measurements
-The plugin has a build option WITH_AUDIO_OUTPUT which you can activate to output short blips on the onsets. My measurements show a latency of 4ms for the high open e (330Hz) and 16ms for the low E (82Hz). The higher the note, the lower the latency.
+## Experimental Audio Outputs and Latency
+The plugin has a build option `WITH_AUDIO_OUTPUT` for experimental audio outputs.
+In addition to the existing filter-selection outputs, this build exposes six
+per-note audio outputs. Active notes are ordered by ascending pitch; each output
+contains the signed sum of that note's four filter responses, with no added
+smoothing or windowing. When a note ends, its output is available for another
+active note. The detection latency varies by pitch; see
+[docs/inference-timing.md](docs/inference-timing.md).
 
-That figure is the detector's onset response. The end-to-end delay from the
-audio to the emitted note also contains the analysis hop, the scheduling delay
-and the confidence smoothing, and the plugin reports the deterministic
-scheduling part on its **Hand-off Bound** output port (a diagnostic figure,
+The end-to-end delay from the audio to the emitted note also contains the
+analysis hop, the scheduling delay and the confidence smoothing, and the plugin
+reports the deterministic scheduling part on its **Hand-off Bound** output port (a diagnostic figure,
 not a compensable `lv2:latency`). `tools/latency_report` measures the whole
 chain offline; [docs/inference-timing.md](docs/inference-timing.md) has the
 method and the numbers, including a before/after comparison of the old and

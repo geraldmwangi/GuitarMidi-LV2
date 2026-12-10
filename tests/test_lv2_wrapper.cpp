@@ -29,6 +29,7 @@
 #include <lv2/options/options.h>
 #include <lv2/buf-size/buf-size.h>
 #include <lv2/midi/midi.h>
+#include <guitarmidi/config.hpp>
 #include <guitarmidi/common.hpp>
 
 #include <algorithm>
@@ -185,8 +186,11 @@ struct Fixture
 
     std::vector<uint8_t> midi_buffer = std::vector<uint8_t>(kMidiCapacity);
     std::vector<uint8_t> debug_buffer = std::vector<uint8_t>(kDebugCapacity);
-    /* The audio-output build has four extra ports; always allocate room. */
-    std::vector<float> audio_scratch = std::vector<float>(4096, 0.0f);
+    /* Scratch buffers for the optional audio-output ports. */
+    std::vector<float> audio_scratch = std::vector<float>(16384, 0.0f);
+    std::vector<std::vector<float>> note_audio_outputs =
+        std::vector<std::vector<float>>(NUM_NOTE_AUDIO_OUTPUTS,
+                                        std::vector<float>(16384, 0.0f));
     LV2_Options_Option options[3]{};
     LV2_Feature map_feature{};
     LV2_Feature options_feature{LV2_OPTIONS__options, options};
@@ -206,6 +210,7 @@ struct Fixture
     std::vector<Event> events;
     int64_t blockStart = 0;
     bool events_in_block = true;
+    bool saw_note_audio = false;
 
     Fixture(Urmap &urids, const std::map<std::string, uint32_t> &portMap)
         : host(urids), ports(portMap) {}
@@ -280,6 +285,13 @@ struct Fixture
             descriptor->connect_port(instance, port("noteselect"), &noteSelect);
         if (ports.count("harmonicselect"))
             descriptor->connect_port(instance, port("harmonicselect"), &harmonicSelect);
+        for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
+        {
+            const std::string symbol = "noteout" + std::to_string(slot + 1);
+            if (ports.count(symbol))
+                descriptor->connect_port(instance, port(symbol.c_str()),
+                                          note_audio_outputs[slot].data());
+        }
 
         descriptor->activate(instance);
         return true;
@@ -337,10 +349,15 @@ struct Fixture
                 std::this_thread::sleep_until(due);
             }
             prepare_buffers();
+            for (auto &output : note_audio_outputs)
+                std::fill(output.begin(), output.begin() + n, 0.0f);
             blockStart = processed;
             descriptor->connect_port(instance, port("in"), block.data());
             const size_t seen = events.size();
             descriptor->run(instance, n);
+            for (const auto &output : note_audio_outputs)
+                for (int i = 0; i < n; ++i)
+                    saw_note_audio = saw_note_audio || std::fabs(output[i]) > 1e-8f;
             collect_events();
             for (size_t e = seen; e < events.size(); ++e)
                 if (events[e].frame < blockStart || events[e].frame - blockStart >= n)
@@ -419,6 +436,20 @@ int main()
               "compensated from a static figure");
     CHECK_MSG(ttlContains(ttl, "lv2:freeWheeling"),
               "the TTL must declare the free-wheeling port");
+#ifdef WITH_AUDIO_OUTPUT
+    for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
+    {
+        const std::string symbol = "noteout" + std::to_string(slot + 1);
+        CHECK_MSG(ports.count(symbol) != 0,
+                  "the audio-output TTL must declare all six per-note ports");
+        if (ports.count(symbol))
+            CHECK_MSG(ports.at(symbol) == static_cast<uint32_t>(17 + slot),
+                      "per-note audio ports must have the expected index");
+    }
+#else
+    CHECK_MSG(!ports.count("noteout1"),
+              "the normal plugin variant must not advertise audio-output ports");
+#endif
 
     Urmap host;
     const std::vector<int> pitches = {40, 45, 50};
@@ -486,6 +517,10 @@ int main()
         const int detected = f.run_phrase(audio, 256, true, pitches, onsets);
         CHECK_MSG(detected == static_cast<int>(pitches.size()),
                   "an announced 8192 maximum must not disturb 256-block detection");
+#ifdef WITH_AUDIO_OUTPUT
+        CHECK_MSG(f.saw_note_audio,
+                  "detected note filters must reach the per-note audio outputs");
+#endif
         CHECK_MSG(static_cast<uint32_t>(f.latency) == expected_base_bound(kSampleRate),
                   "the port must not scale with an unused announced maximum");
         std::printf("announced 8192, ran 256: detected %d/%zu, bound %u\n",

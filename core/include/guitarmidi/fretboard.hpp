@@ -77,6 +77,10 @@ private:
     /** Leases the inference queue slot an analysis hop's output is written
      * into (or clears it when the hop's frame is refused). */
     void beginFrame();
+#ifdef WITH_AUDIO_OUTPUT
+    /** Updates per-note audio routing from the currently held notes. */
+    void updateNoteAudioRouting();
+#endif
     bool initializeFilterbank(int samplerate, int buffer_size);
     /** Feeds resampled samples to the filter bank in hop-sized chunks.
      * `hostPos` is the offset of the input chunk in the host block, used by
@@ -158,6 +162,11 @@ public:
     virtual void setAudioOutputBuffer(float *output)
     {
         m_noteinferencer.setAudioOutputBuffer(output);
+    }
+
+    virtual void setNoteAudioOutputBuffer(int slot, float *output)
+    {
+        m_filterbank.setNoteAudioOutputBuffer(slot, output);
     }
 
     /** Sets the optional filter output buffer. */

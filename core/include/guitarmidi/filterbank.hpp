@@ -20,6 +20,7 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <guitarmidi/config.hpp>
 #include <guitarmidi/common.hpp>
 using namespace std;
 #define NUM_FILTERS     (NUM_NOTES * NUM_HARMONICS)
@@ -84,6 +85,9 @@ namespace GuitarMidi{
             float *m_filter_output_buffer = nullptr;
             float *m_note_select = nullptr;
             float *m_harmonic_select = nullptr;
+            float *m_note_audio_outputs[NUM_NOTE_AUDIO_OUTPUTS] = {};
+            int m_note_audio_notes[NUM_NOTE_AUDIO_OUTPUTS] =
+                {-1, -1, -1, -1, -1, -1};
             #endif
             public:
             static constexpr uint32_t WAVEFORM_SAMPLES = 64;
@@ -198,6 +202,23 @@ namespace GuitarMidi{
             void setAudioOutputBuffer(float *output)
             {
                 m_filter_output_buffer = output;
+            }
+            /** Sets an optional per-note audio output buffer. */
+            void setNoteAudioOutputBuffer(int slot, float *output)
+            {
+                if (slot >= 0 && slot < NUM_NOTE_AUDIO_OUTPUTS)
+                    m_note_audio_outputs[slot] = output;
+            }
+            /** Sets active note indices in output-slot order. */
+            void setNoteAudioNotes(const int *notes)
+            {
+                for (int slot = 0; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
+                    m_note_audio_notes[slot] = notes != nullptr ? notes[slot] : -1;
+            }
+            /** Updates the current host block size for bounded output writes. */
+            void setHostBufferSize(int size)
+            {
+                m_hostbuffer_size = size > 0 ? size : 0;
             }
             /** Sets the optional note-selection control buffer. */
             void setNoteSelectControl(float* note_select_buffer){
