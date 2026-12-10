@@ -50,9 +50,10 @@ private:
 
     GuitarMidi::FretBoardRepresentation m_fretboard_rep;
 
-
-
     FilterBank m_filterbank;
+#ifdef WITH_AUDIO_OUTPUT
+    NoteAudioFilterBank m_note_audio_filterbank;
+#endif
     NoteInferencer m_noteinferencer;
     int m_samplerate=48000;
     Resampler m_resampler;
@@ -151,6 +152,9 @@ public:
     /** Sets the filter and inference gain control. */
     virtual void setGain(float* gain_db){
         m_filterbank.setGain(gain_db);
+#ifdef WITH_AUDIO_OUTPUT
+        m_note_audio_filterbank.setGain(gain_db);
+#endif
         m_noteinferencer.setGain(gain_db);
     }
     /** Sets the MIDI expressivity control. */
@@ -166,7 +170,7 @@ public:
 
     virtual void setNoteAudioOutputBuffer(int slot, float *output)
     {
-        m_filterbank.setNoteAudioOutputBuffer(slot, output);
+        m_note_audio_filterbank.setNoteAudioOutputBuffer(slot, output);
     }
 
     /** Sets the optional filter output buffer. */

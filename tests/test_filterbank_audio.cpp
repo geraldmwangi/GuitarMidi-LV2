@@ -1,5 +1,6 @@
 #include <guitarmidi/filterbank.hpp>
 #include <guitarmidi/fretboardrepresentation.hpp>
+#include <guitarmidi/butterworth.hpp>
 
 #include <array>
 #include <cmath>
@@ -20,24 +21,93 @@ void check(bool condition, const char *expression, int line)
 }
 
 #define CHECK(condition) check((condition), #condition, __LINE__)
+
+struct HarmonicFilter
+{
+    float b0[2]{};
+    float b1[2]{};
+    float b2[2]{};
+    float a1[2]{};
+    float a2[2]{};
+    float s1[2]{};
+    float s2[2]{};
+};
+
+std::vector<float> referenceHarmonics(const std::vector<float> &input,
+                                      double fundamental, int first, int last,
+                                      int q = Q_FACTOR)
+{
+    std::vector<HarmonicFilter> filters(last - first + 1);
+    for (int harmonic = first; harmonic <= last; ++harmonic)
+    {
+        const double fc = fundamental * harmonic;
+        auto &filter = filters[harmonic - first];
+        GuitarMidi::design_butterworth_bandpass_N2(
+            fc, fc / q, 48000.0,
+            filter.b0, filter.b1, filter.b2, filter.a1, filter.a2);
+    }
+
+    std::vector<float> output(input.size(), 0.0f);
+    for (size_t sample = 0; sample < input.size(); ++sample)
+    {
+        float sum = 0.0f;
+        for (auto &filter : filters)
+        {
+            const float y0 = filter.b0[0] * input[sample] + filter.s1[0];
+            filter.s1[0] = (filter.b1[0] * input[sample] - filter.a1[0] * y0) +
+                           filter.s2[0];
+            filter.s2[0] = filter.b2[0] * input[sample] - filter.a2[0] * y0;
+            const float y1 = filter.b0[1] * y0 + filter.s1[1];
+            filter.s1[1] = (filter.b1[1] * y0 - filter.a1[1] * y1) +
+                           filter.s2[1];
+            filter.s2[1] = filter.b2[1] * y0 - filter.a2[1] * y1;
+            sum += y1;
+        }
+        output[sample] = sum;
+    }
+    return output;
+}
+
+bool close(float actual, float expected)
+{
+    return std::fabs(actual - expected) < 1e-5f;
+}
 }
 
 int main()
 {
     constexpr int kSamples = BUFFER_SIZE * 2;
     constexpr int kBlockSize = kSamples;
-    std::vector<float> input(kSamples);
-    for (int i = 0; i < kSamples; ++i)
-        input[i] = static_cast<float>(0.3 * std::sin(2.0 * M_PI * 196.0 * i / 48000.0));
-
     GuitarMidi::FretBoardRepresentation representation;
     const auto filters = representation.get_filterrepresentations();
+    const double note2Frequency = filters.at(2 * NUM_HARMONICS).center_freq;
+    const double note5Frequency = filters.at(5 * NUM_HARMONICS).center_freq;
+    std::vector<float> input(kSamples, 0.0f);
+    for (int i = 0; i < kSamples; ++i)
+    {
+        const double t = static_cast<double>(i) / 48000.0;
+        for (int harmonic = 5; harmonic <= 8; ++harmonic)
+        {
+            input[i] += static_cast<float>(
+                0.02 * std::sin(2.0 * M_PI * note2Frequency * harmonic * t));
+            input[i] += static_cast<float>(
+                0.02 * std::sin(2.0 * M_PI * note5Frequency * harmonic * t));
+        }
+    }
+    const auto note2Lower = referenceHarmonics(input, note2Frequency, 1, NUM_HARMONICS);
+    const auto note5Lower = referenceHarmonics(input, note5Frequency, 1, NUM_HARMONICS);
+    const auto note2Audio = referenceHarmonics(
+        input, note2Frequency, 1,
+        NUM_HARMONICS + NUM_AUDIO_OUTPUT_EXTRA_HARMONICS, 12);
+    const auto note5Audio = referenceHarmonics(
+        input, note5Frequency, 1,
+        NUM_HARMONICS + NUM_AUDIO_OUTPUT_EXTRA_HARMONICS, 12);
     float gain = 0.0f;
     std::array<std::vector<float>, NUM_NOTE_AUDIO_OUTPUTS> outputs;
     for (auto &output : outputs)
         output.assign(kBlockSize, -1.0f);
 
-    GuitarMidi::FilterBank routed;
+    GuitarMidi::NoteAudioFilterBank routed;
     routed.setup(filters, 48000, kBlockSize);
     routed.setGain(&gain);
     routed.setInput(input.data());
@@ -72,14 +142,20 @@ int main()
     bool hasAudio = false;
     for (int i = 0; i < BUFFER_SIZE; ++i)
     {
-        CHECK(outputs[0][i] == referenceAudio[0][i]);
-        CHECK(outputs[1][i] == referenceAudio[1][i]);
         hasAudio = hasAudio || outputs[0][i] != 0.0f;
     }
     CHECK(hasAudio);
     for (int slot = 2; slot < NUM_NOTE_AUDIO_OUTPUTS; ++slot)
         for (int i = 0; i < BUFFER_SIZE; ++i)
             CHECK(outputs[slot][i] == 0.0f);
+
+    for (int i = 0; i < BUFFER_SIZE; ++i)
+    {
+        CHECK(close(referenceAudio[0][i], note2Lower[i]));
+        CHECK(close(referenceAudio[1][i], note5Lower[i]));
+        CHECK(close(outputs[0][i], note2Audio[i]));
+        CHECK(close(outputs[1][i], note5Audio[i]));
+    }
 
     // Once a note ends, the now-free output slot can carry another note.
     noteOrder[0] = 5;
@@ -89,7 +165,8 @@ int main()
     reference[1].process(BUFFER_SIZE, BUFFER_SIZE);
     for (int i = BUFFER_SIZE; i < kBlockSize; ++i)
     {
-        CHECK(outputs[0][i] == referenceAudio[1][i]);
+        CHECK(close(referenceAudio[1][i], note5Lower[i]));
+        CHECK(close(outputs[0][i], note5Audio[i]));
         CHECK(outputs[1][i] == 0.0f);
     }
 

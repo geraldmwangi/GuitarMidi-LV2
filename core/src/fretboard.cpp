@@ -37,10 +37,16 @@ void FretBoard::setAudioInput(const float *input)
     {
         m_input_buffer = const_cast<float *>(input);
         m_filterbank.setInput(m_resampled_buffer);
+#ifdef WITH_AUDIO_OUTPUT
+        m_note_audio_filterbank.setInput(m_resampled_buffer);
+#endif
     }
     else
     {
         m_filterbank.setInput(input);
+#ifdef WITH_AUDIO_OUTPUT
+        m_note_audio_filterbank.setInput(input);
+#endif
     }
 }
 
@@ -114,7 +120,12 @@ bool FretBoard::initializeFilterbank(int samplerate, int buffer_size)
     m_noteinferencer.setHopFrames(
         static_cast<int>(nativeToHostFrames(BUFFER_SIZE, samplerate)));
     m_fretboard_rep = FretBoardRepresentation();
-    m_filterbank.setup(m_fretboard_rep.get_filterrepresentations(), NATIVE_SAMPLERATE, buffer_size);
+    const auto filter_representations = m_fretboard_rep.get_filterrepresentations();
+    m_filterbank.setup(filter_representations, NATIVE_SAMPLERATE, buffer_size);
+#ifdef WITH_AUDIO_OUTPUT
+    m_note_audio_filterbank.setup(
+        filter_representations, NATIVE_SAMPLERATE, buffer_size);
+#endif
     return true;
 }
 
@@ -123,6 +134,9 @@ void FretBoard::finalize()
     m_noteinferencer.finalize();
 
     m_filterbank.reset();
+#ifdef WITH_AUDIO_OUTPUT
+    m_note_audio_filterbank.reset();
+#endif
     m_hopFill = 0;
 }
 
@@ -149,6 +163,7 @@ void FretBoard::process(int nsamples)
     m_blockSize = nsamples;
 #ifdef WITH_AUDIO_OUTPUT
     m_filterbank.setHostBufferSize(nsamples);
+    m_note_audio_filterbank.setHostBufferSize(nsamples);
 #endif
     // A block larger than every one seen before grows the scheduling bound
     // now (the queues follow at the next worker restart). The bound is
@@ -227,6 +242,9 @@ void FretBoard::consumeResampled(const float* data,int count,int eventPos,int ho
             m_blockSize - 1,
             hostPos + (static_cast<int64_t>(off) * m_samplerate) / NATIVE_SAMPLERATE);
         m_filterbank.process(n, off, static_cast<int>(outPos));
+#ifdef WITH_AUDIO_OUTPUT
+        m_note_audio_filterbank.process(n, off, static_cast<int>(outPos));
+#endif
         off += n;
         m_hopFill += n;
         if (m_hopFill == BUFFER_SIZE)
@@ -256,7 +274,7 @@ void FretBoard::updateNoteAudioRouting()
     for (int &note : notes)
         note = -1;
     m_noteinferencer.getActiveNoteIndices(notes, NUM_NOTE_AUDIO_OUTPUTS);
-    m_filterbank.setNoteAudioNotes(notes);
+    m_note_audio_filterbank.setNoteAudioNotes(notes);
 }
 #endif
 
@@ -265,6 +283,9 @@ void FretBoard::process_direct(int nsamples,int pos)
     if (m_hopFill == 0)
         beginFrame(); // this chunk starts a hop
     m_filterbank.process(nsamples,pos);
+#ifdef WITH_AUDIO_OUTPUT
+    m_note_audio_filterbank.process(nsamples,pos);
+#endif
     m_hopFill += nsamples;
     if (m_hopFill >= BUFFER_SIZE)
     {
