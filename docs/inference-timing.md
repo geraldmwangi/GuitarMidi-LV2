@@ -525,3 +525,15 @@ CI runs `ctest` on the default build, the `WITH_AUDIO_OUTPUT` build, the
 MOD-style `RING_BUFFER_SIZE=1` build and an AddressSanitizer (clang) build,
 plus the `gmtest` rate/block matrix (see
 `.github/workflows/cmake-single-platform.yml`).
+
+## Comparing two revisions
+
+`tools/perf/` turns the numbers above into a pull-request check: `dsp_bench`
+measures the audio thread without TensorFlow, `pipeline_bench` drives the
+whole board with the shipped model, and `tools/perf/run_ab.py` builds a
+baseline and a head revision, runs them ABBA on the same machine and reports
+the median ratio with a confidence interval. The `Performance regression`
+workflow runs it on x86-64 (pipeline) and arm64 (dsp) for every pull request.
+See [`performance-regression.md`](performance-regression.md) for the method,
+the gated metrics and the limitations (in particular, the arm64 runner is an
+architecture proxy, not an embedded board).

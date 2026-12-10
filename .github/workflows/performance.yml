@@ -1,0 +1,274 @@
+name: Performance regression
+
+# Compares the pull request with its merge base, on the same runner, in the
+# same job. There is no absolute budget in this file on purpose: the baseline
+# is measured here, not baked into the workflow, so the check keeps working
+# when the runner, the compiler or the machine class changes.
+#
+# Two benches, because the cost lives in two places:
+#   * pipeline (x86_64): the whole board with the shipped model - filter bank,
+#     scheduling, queue hand-off and TFLite inference on the worker thread;
+#   * dsp (arm64): the audio thread's filter bank plus the queue publication,
+#     TensorFlow-free, because that is the part whose cost changes with the
+#     architecture (NEON vs SSE2) and the part an embedded board pays.
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Baseline revision (default: HEAD~1)"
+        required: false
+      head_sha:
+        description: "Revision to measure (default: HEAD)"
+        required: false
+      rounds:
+        description: "Paired rounds per bench"
+        required: false
+        default: "7"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  # run_ab.py anchors CCACHE_BASEDIR at each checkout's root, so the two
+  # trees (the baseline worktree and the head) share cache entries even though
+  # they live at different absolute paths.
+  CCACHE_COMPILERCHECK: content
+
+jobs:
+  pipeline-x86:
+    name: pipeline (x86_64, full board)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || inputs.head_sha || github.sha }}
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential pkg-config ccache
+
+      - name: Restore compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: perf-pipeline-${{ runner.os }}-${{ runner.arch }}
+          max-size: 3G
+
+      - name: Resolve baseline and head
+        id: revs
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.event.pull_request.base.ref }}"
+            base=$(git merge-base "origin/${{ github.event.pull_request.base.ref }}" "${{ github.event.pull_request.head.sha }}")
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ inputs.base_sha }}"
+            head="${{ inputs.head_sha }}"
+            [ -n "$base" ] || base=$(git rev-parse HEAD~1)
+            [ -n "$head" ] || head=$(git rev-parse HEAD)
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "Baseline $base, head $head"
+
+      - name: Check out baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="${{ runner.workspace }}/guitarmidi-baseline"
+          if [ "${{ steps.revs.outputs.base }}" = "${{ steps.revs.outputs.head }}" ]; then
+            echo "::notice::baseline and head are the same revision; measuring the checkout against itself"
+            echo "PERF_BASE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -rf "$baseline"
+          git worktree add --detach "$baseline" "${{ steps.revs.outputs.base }}"
+          # The perf job measures the plugin's own code. The dependency
+          # submodules are pinned identically in both revisions (the workflow
+          # warns below otherwise), so reuse the checked-out copies instead of
+          # materialising another 500 MB TensorFlow tree.
+          if ! git diff --quiet "${{ steps.revs.outputs.base }}" "${{ steps.revs.outputs.head }}" -- ext; then
+            echo "::warning::ext/ submodule pins differ between baseline and head; reusing the head tree's dependencies"
+          fi
+          rm -rf "$baseline/ext"
+          ln -s "$PWD/ext" "$baseline/ext"
+          echo "PERF_BASE=$baseline" >> "$GITHUB_ENV"
+
+      - name: Measure baseline and pull request
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/perf/run_ab.py \
+            --base-dir "$PERF_BASE" \
+            --head-dir "$GITHUB_WORKSPACE" \
+            --bench pipeline \
+            --rounds "${{ inputs.rounds || '7' }}" \
+            --jobs "$(nproc)" \
+            --cmake-arg=-DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            --cmake-arg=-DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            --out "$GITHUB_WORKSPACE/perf-results"
+
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f perf-results/summary.md ]; then
+            cat perf-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No performance summary was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-pipeline-x86_64
+          path: perf-results/**
+          if-no-files-found: warn
+
+  dsp-arm:
+    name: dsp (arm64, audio thread)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || inputs.head_sha || github.sha }}
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential pkg-config
+
+      - name: Resolve baseline and head
+        id: revs
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.event.pull_request.base.ref }}"
+            base=$(git merge-base "origin/${{ github.event.pull_request.base.ref }}" "${{ github.event.pull_request.head.sha }}")
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ inputs.base_sha }}"
+            head="${{ inputs.head_sha }}"
+            [ -n "$base" ] || base=$(git rev-parse HEAD~1)
+            [ -n "$head" ] || head=$(git rev-parse HEAD)
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+      - name: Check out baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="${{ runner.workspace }}/guitarmidi-baseline"
+          if [ "${{ steps.revs.outputs.base }}" = "${{ steps.revs.outputs.head }}" ]; then
+            echo "::notice::baseline and head are the same revision; measuring the checkout against itself"
+            echo "PERF_BASE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -rf "$baseline"
+          git worktree add --detach "$baseline" "${{ steps.revs.outputs.base }}"
+          rm -rf "$baseline/ext"
+          ln -s "$PWD/ext" "$baseline/ext"
+          echo "PERF_BASE=$baseline" >> "$GITHUB_ENV"
+
+      - name: Measure baseline and pull request
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/perf/run_ab.py \
+            --base-dir "$PERF_BASE" \
+            --head-dir "$GITHUB_WORKSPACE" \
+            --bench dsp \
+            --rounds "${{ inputs.rounds || '7' }}" \
+            --jobs "$(nproc)" \
+            --out "$GITHUB_WORKSPACE/perf-results"
+
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f perf-results/summary.md ]; then
+            cat perf-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No performance summary was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-dsp-arm64
+          path: perf-results/**
+          if-no-files-found: warn
+
+  # One comment per pull request, updated in place. On a pull request from a
+  # fork the token is read-only, so this step is allowed to fail: the summary
+  # above is always visible from the checks page.
+  comment:
+    name: Comment on pull request
+    needs: [pipeline-x86, dsp-arm]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download summaries
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: perf-*
+          path: perf-results
+          merge-multiple: false
+
+      - name: Compose and post comment
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const marker = '<!-- guitarmidi-perf -->';
+            const parts = [];
+            const root = 'perf-results';
+            const walk = (dir) => {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.name === 'summary.md') parts.push(fs.readFileSync(full, 'utf8'));
+              }
+            };
+            if (fs.existsSync(root)) walk(root);
+            if (!parts.length) {
+              core.info('No performance summary to comment.');
+              return;
+            }
+            const body = marker + '\n' + parts.join('\n\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.rest.issues.listComments({
+              owner, repo, issue_number, per_page: 100,
+            });
+            const existing = comments.data.find((c) => (c.body || '').includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
